@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #00502e;
+  --color-primary-container: #006b3f;
+  --color-on-primary: #ffffff;
+  --color-secondary: #705d00;
+  --color-secondary-container: #fcd400;
+  --color-on-secondary-container: #6e5c00;
+  --color-tertiary: #00409b;
+
+  --color-surface: #fafaf5;
+  --color-surface-container-low: #f4f4ef;
+  --color-surface-container-highest: #e3e3de;
+  --color-on-surface: #1a1c19;
+  --color-on-surface-variant: #3f4941;
+  --color-outline-variant: #bec9bf;
+
+  --font-headline: var(--font-noto-sans-khmer), "Noto Sans Khmer", sans-serif;
+  --font-body: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+  --font-label: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+}
+
+@layer utilities {
+  .no-line-gradient {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-container) 100%);
+  }
+
+  .partners-logo-marquee {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  }
+
+  .partners-logo-track {
+    animation: partners-logo-scroll 34s linear infinite;
+  }
+
+  .partners-logo-marquee:hover .partners-logo-track {
+    animation-play-state: paused;
+  }
+
+  .audience-reveal-section {
+    overflow-anchor: none;
+  }
+
+  .audience-reveal-item {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0);
+    transition:
+      opacity 560ms ease-out,
+      transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+    will-change: opacity, transform;
+  }
+
+  .audience-reveal-section.is-revealed .audience-reveal-item {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes partners-logo-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partners-logo-track {
+    animation: none;
+  }
+
+  .audience-reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Disable section reveal animations on mobile and tablet so content always
+   renders visible (avoids cards/sections staying hidden on small screens). */
+@media (max-width: 1023px) {
+  .audience-reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+html {
+  --font-headline: var(--font-noto-sans-khmer), "Noto Sans Khmer", sans-serif;
+  --font-body: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+  --font-label: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+  min-height: 100%;
+  font-family: var(--font-body);
+}
+
+body {
+  --font-headline: var(--font-noto-sans-khmer), "Noto Sans Khmer", sans-serif;
+  --font-body: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+  --font-label: var(--font-kantumruy-pro), "Kantumruy Pro", sans-serif;
+  @apply bg-surface text-on-surface font-body;
+  min-height: 100vh;
+  font-family: var(--font-body);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+body * {
+  font-family: var(--font-body);
+}
+
+body :where(
+    p,
+    li,
+    figcaption,
+    blockquote,
+    input,
+    textarea,
+    select,
+    button,
+    label,
+    small,
+    time,
+    cite,
+    dd,
+    dt,
+    td,
+    th,
+    summary,
+    details,
+    span,
+    a,
+    .font-body,
+    .font-label
+  ) {
+  font-family: var(--font-body) !important;
+}
+
+body :where(h1, h2, h3, h4, h5, h6, header, .font-headline),
+body :where(h1, h2, h3, h4, h5, h6, header, .font-headline) * {
+  font-family: var(--font-headline) !important;
+}
+
+.audience-site,
+.audience-site * {
+  font-style: normal !important;
+}

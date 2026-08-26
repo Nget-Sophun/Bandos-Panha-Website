@@ -1,0 +1,891 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  
+}
+
+enum ContentStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+
+  @@map("content_status")
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+
+  @@map("user_status")
+}
+
+enum MediaStatus {
+  DRAFT
+  APPROVED
+  ARCHIVED
+
+  @@map("media_status")
+}
+
+enum SettingValueType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+  MEDIA
+  URL
+
+  @@map("setting_value_type")
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  name              String
+  email             String     @unique
+  passwordHash      String?    @map("password_hash")
+  status            UserStatus @default(INVITED)
+  lastLoginAt       DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  passwordChangedAt DateTime?  @map("password_changed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles                    UserRole[]
+  sessions                 Session[]
+  uploadedMedia            Media[]                @relation("MediaUploadedBy")
+  createdNewsArticles      NewsArticle[]          @relation("NewsCreatedBy")
+  updatedNewsArticles      NewsArticle[]          @relation("NewsUpdatedBy")
+  publishedNewsArticles    NewsArticle[]          @relation("NewsPublishedBy")
+  createdCalendarEvents    CalendarEvent[]        @relation("CalendarCreatedBy")
+  updatedCalendarEvents    CalendarEvent[]        @relation("CalendarUpdatedBy")
+  publishedCalendarEvents  CalendarEvent[]        @relation("CalendarPublishedBy")
+  createdCampuses          Campus[]               @relation("CampusCreatedBy")
+  updatedCampuses          Campus[]               @relation("CampusUpdatedBy")
+  publishedCampuses        Campus[]               @relation("CampusPublishedBy")
+  createdPrograms          Program[]              @relation("ProgramCreatedBy")
+  updatedPrograms          Program[]              @relation("ProgramUpdatedBy")
+  publishedPrograms        Program[]              @relation("ProgramPublishedBy")
+  createdAdmissionPages    AdmissionPage[]        @relation("AdmissionCreatedBy")
+  updatedAdmissionPages    AdmissionPage[]        @relation("AdmissionUpdatedBy")
+  publishedAdmissionPages  AdmissionPage[]        @relation("AdmissionPublishedBy")
+  createdTuitionVersions   TuitionVersion[]       @relation("TuitionCreatedBy")
+  updatedTuitionVersions   TuitionVersion[]       @relation("TuitionUpdatedBy")
+  publishedTuitionVersions TuitionVersion[]       @relation("TuitionPublishedBy")
+  createdStaffProfiles     StaffProfile[]         @relation("StaffCreatedBy")
+  updatedStaffProfiles     StaffProfile[]         @relation("StaffUpdatedBy")
+  publishedStaffProfiles   StaffProfile[]         @relation("StaffPublishedBy")
+  createdAwards            Award[]                @relation("AwardCreatedBy")
+  updatedAwards            Award[]                @relation("AwardUpdatedBy")
+  publishedAwards          Award[]                @relation("AwardPublishedBy")
+  createdPolicies          Policy[]               @relation("PolicyCreatedBy")
+  updatedPolicies          Policy[]               @relation("PolicyUpdatedBy")
+  publishedPolicies        Policy[]               @relation("PolicyPublishedBy")
+  updatedSettings          SiteSetting[]
+  createdFaqs              Faq[]                  @relation("FaqCreatedBy")
+  updatedFaqs              Faq[]                  @relation("FaqUpdatedBy")
+  publishedFaqs            Faq[]                  @relation("FaqPublishedBy")
+  statusChanges            ContentStatusHistory[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(uuid()) @db.Uuid
+  key         String  @unique
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  sessionTokenHash String    @unique @map("session_token_hash")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt       DateTime? @map("last_seen_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Media {
+  id              String      @id @default(uuid()) @db.Uuid
+  fileName        String      @map("file_name")
+  displayName     String?     @map("display_name")
+  mimeType        String      @map("mime_type")
+  sizeBytes       BigInt?     @map("size_bytes")
+  width           Int?
+  height          Int?
+  durationSeconds Int?        @map("duration_seconds")
+  storageProvider String      @map("storage_provider")
+  storageKey      String?     @map("storage_key")
+  url             String
+  sourceUrl       String?     @map("source_url")
+  altText         String?     @map("alt_text")
+  caption         String?
+  credit          String?
+  role            String?
+  status          MediaStatus @default(DRAFT)
+  folderId        String?     @map("folder_id") @db.Uuid
+  uploadedById    String?     @map("uploaded_by_id") @db.Uuid
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  uploadedBy User? @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  folder     MediaFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  usages            MediaUsage[]
+  tags              MediaTagOnMedia[]
+  newsFeatured      NewsArticle[]    @relation("NewsFeaturedImage")
+  newsMedia         NewsMedia[]
+  calendarEvents    CalendarEvent[]
+  campusFeatured    Campus[]         @relation("CampusFeaturedImage")
+  campusMedia       CampusMedia[]
+  programFeatured   Program[]        @relation("ProgramFeaturedImage")
+  programBrochures  Program[]        @relation("ProgramBrochure")
+  programSections   ProgramSection[]
+  admissionFeatured AdmissionPage[]
+  tuitionDownloads  TuitionVersion[] @relation("TuitionDownload")
+  tuitionFeatured   TuitionVersion[] @relation("TuitionFeaturedImage")
+  staffPhotos       StaffProfile[]
+  awardImages       Award[]          @relation("AwardImage")
+  awardDocuments    Award[]          @relation("AwardDocument")
+  policyDocuments   Policy[]
+  settings          SiteSetting[]
+
+  @@unique([storageProvider, storageKey])
+  @@index([status])
+  @@index([mimeType])
+  @@index([role])
+  @@index([folderId])
+  @@index([uploadedById])
+  @@index([createdAt])
+  @@index([updatedAt])
+  @@map("media")
+}
+
+model MediaFolder {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String        @unique
+  parentId  String?       @map("parent_id") @db.Uuid
+  sortOrder Int           @default(0) @map("sort_order")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   MediaFolder?   @relation("MediaFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children MediaFolder[]  @relation("MediaFolderTree")
+  media    Media[]
+
+  @@index([parentId])
+  @@index([sortOrder])
+  @@map("media_folders")
+}
+
+model MediaTag {
+  id        String            @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String            @unique
+  color     String?
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  media     MediaTagOnMedia[]
+
+  @@map("media_tags")
+}
+
+model MediaTagOnMedia {
+  mediaId String @map("media_id") @db.Uuid
+  tagId   String @map("tag_id") @db.Uuid
+
+  media Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  tag   MediaTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, tagId])
+  @@index([tagId])
+  @@map("media_tag_on_media")
+}
+
+model MediaUsage {
+  id         String   @id @default(uuid()) @db.Uuid
+  mediaId    String   @map("media_id") @db.Uuid
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id") @db.Uuid
+  fieldName  String   @map("field_name")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@index([mediaId])
+  @@index([entityType, entityId])
+  @@unique([mediaId, entityType, entityId, fieldName])
+  @@map("media_usages")
+}
+
+model NewsArticle {
+  id               String        @id @default(uuid()) @db.Uuid
+  title            String
+  titleKm          String?       @map("title_km")
+  slug             String        @unique
+  summary          String
+  summaryKm        String?       @map("summary_km")
+  body             Json?
+  bodyKm           Json?         @map("body_km")
+  category         String
+  authorName       String?       @map("author_name")
+  department       String?
+  campusId         String?       @map("campus_id") @db.Uuid
+  featuredImageId  String?       @map("featured_image_id") @db.Uuid
+  eventDate        DateTime?     @map("event_date") @db.Date
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  status           ContentStatus @default(DRAFT)
+  isFeatured       Boolean       @default(false) @map("is_featured")
+  seoTitle         String?       @map("seo_title")
+  seoTitleKm       String?       @map("seo_title_km")
+  seoDescription   String?       @map("seo_description")
+  seoDescriptionKm String?       @map("seo_description_km")
+  sortOrder        Int           @default(0) @map("sort_order")
+  createdById      String?       @map("created_by_id") @db.Uuid
+  updatedById      String?       @map("updated_by_id") @db.Uuid
+  publishedById    String?       @map("published_by_id") @db.Uuid
+  archivedAt       DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  campus        Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  featuredImage Media?  @relation("NewsFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  createdBy     User?   @relation("NewsCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?   @relation("NewsUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy   User?   @relation("NewsPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  media           NewsMedia[]
+  relatedPrograms NewsRelatedProgram[]
+  relatedFrom     NewsRelatedArticle[] @relation("RelatedArticleSource")
+  relatedTo       NewsRelatedArticle[] @relation("RelatedArticleTarget")
+
+  @@index([status])
+  @@index([category])
+  @@index([publishedAt])
+  @@index([eventDate])
+  @@index([isFeatured])
+  @@index([campusId])
+  @@map("news_articles")
+}
+
+model NewsMedia {
+  newsArticleId String  @map("news_article_id") @db.Uuid
+  mediaId       String  @map("media_id") @db.Uuid
+  role          String
+  caption       String?
+  sortOrder     Int     @default(0) @map("sort_order")
+
+  article NewsArticle @relation(fields: [newsArticleId], references: [id], onDelete: Cascade)
+  media   Media       @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([newsArticleId, mediaId, role])
+  @@map("news_media")
+}
+
+model NewsRelatedProgram {
+  newsArticleId String @map("news_article_id") @db.Uuid
+  programId     String @map("program_id") @db.Uuid
+
+  article NewsArticle @relation(fields: [newsArticleId], references: [id], onDelete: Cascade)
+  program Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@id([newsArticleId, programId])
+  @@map("news_related_programs")
+}
+
+model NewsRelatedArticle {
+  sourceArticleId  String @map("source_article_id") @db.Uuid
+  relatedArticleId String @map("related_article_id") @db.Uuid
+  sortOrder        Int    @default(0) @map("sort_order")
+
+  sourceArticle  NewsArticle @relation("RelatedArticleSource", fields: [sourceArticleId], references: [id], onDelete: Cascade)
+  relatedArticle NewsArticle @relation("RelatedArticleTarget", fields: [relatedArticleId], references: [id], onDelete: Cascade)
+
+  @@id([sourceArticleId, relatedArticleId])
+  @@map("news_related_articles")
+}
+
+model CalendarEvent {
+  id            String        @id @default(uuid()) @db.Uuid
+  title         String
+  slug          String?       @unique
+  description   String?
+  startDate     DateTime      @map("start_date") @db.Date
+  endDate       DateTime?     @map("end_date") @db.Date
+  startTime     DateTime?     @map("start_time") @db.Time(6)
+  endTime       DateTime?     @map("end_time") @db.Time(6)
+  location      String?
+  category      String
+  audience      String?
+  academicYear  String?       @map("academic_year")
+  isAllDay      Boolean       @default(false) @map("is_all_day")
+  isFeatured    Boolean       @default(false) @map("is_featured")
+  mediaId       String?       @map("media_id") @db.Uuid
+  status        ContentStatus @default(DRAFT)
+  sortOrder     Int           @default(0) @map("sort_order")
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById   String?       @map("created_by_id") @db.Uuid
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  publishedById String?       @map("published_by_id") @db.Uuid
+  archivedAt    DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  media       Media? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  createdBy   User?  @relation("CalendarCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?  @relation("CalendarUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy User?  @relation("CalendarPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([category])
+  @@index([startDate])
+  @@index([status, startDate])
+  @@index([academicYear, category])
+  @@map("calendar_events")
+}
+
+model Campus {
+  id              String        @id @default(uuid()) @db.Uuid
+  name            String
+  slug            String        @unique
+  campusNumber    Int?          @unique @map("campus_number")
+  label           String?
+  summary         String
+  description     Json?
+  address         String
+  city            String?
+  province        String?
+  mapUrl          String?       @map("map_url")
+  latitude        Decimal?      @db.Decimal(10, 7)
+  longitude       Decimal?      @db.Decimal(10, 7)
+  phone           String?
+  email           String?
+  hours           String?
+  featuredImageId String?       @map("featured_image_id") @db.Uuid
+  quickFacts      Json?         @map("quick_facts")
+  facilities      Json?
+  status          ContentStatus @default(DRAFT)
+  sortOrder       Int           @default(0) @map("sort_order")
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  updatedById     String?       @map("updated_by_id") @db.Uuid
+  publishedById   String?       @map("published_by_id") @db.Uuid
+  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  featuredImage Media? @relation("CampusFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  createdBy     User?  @relation("CampusCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?  @relation("CampusUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy   User?  @relation("CampusPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  media          CampusMedia[]
+  programs       CampusProgram[]
+  newsArticles   NewsArticle[]
+  tuitionFeeRows TuitionFeeRow[]
+  staffProfiles  StaffProfile[]
+
+  @@index([status])
+  @@index([sortOrder])
+  @@index([city])
+  @@map("campuses")
+}
+
+model CampusMedia {
+  campusId  String @map("campus_id") @db.Uuid
+  mediaId   String @map("media_id") @db.Uuid
+  role      String
+  sortOrder Int    @default(0) @map("sort_order")
+
+  campus Campus @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  media  Media  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([campusId, mediaId, role])
+  @@map("campus_media")
+}
+
+model CampusProgram {
+  campusId  String  @map("campus_id") @db.Uuid
+  programId String  @map("program_id") @db.Uuid
+  notes     String?
+
+  campus  Campus  @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@id([campusId, programId])
+  @@map("campus_programs")
+}
+
+model Program {
+  id                   String        @id @default(uuid()) @db.Uuid
+  name                 String
+  slug                 String        @unique
+  label                String?
+  summary              String
+  overview             Json?
+  ageRange             String?       @map("age_range")
+  gradeRange           String?       @map("grade_range")
+  standards            Json?
+  learningApproach     Json?         @map("learning_approach")
+  benefits             Json?
+  curriculumHighlights Json?         @map("curriculum_highlights")
+  ctaText              String?       @map("cta_text")
+  ctaUrl               String?       @map("cta_url")
+  brochureMediaId      String?       @map("brochure_media_id") @db.Uuid
+  featuredImageId      String?       @map("featured_image_id") @db.Uuid
+  status               ContentStatus @default(DRAFT)
+  sortOrder            Int           @default(0) @map("sort_order")
+  publishedAt          DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById          String?       @map("created_by_id") @db.Uuid
+  updatedById          String?       @map("updated_by_id") @db.Uuid
+  publishedById        String?       @map("published_by_id") @db.Uuid
+  archivedAt           DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  brochureMedia Media? @relation("ProgramBrochure", fields: [brochureMediaId], references: [id], onDelete: SetNull)
+  featuredImage Media? @relation("ProgramFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  createdBy     User?  @relation("ProgramCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?  @relation("ProgramUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy   User?  @relation("ProgramPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  sections       ProgramSection[]
+  campuses       CampusProgram[]
+  newsArticles   NewsRelatedProgram[]
+  tuitionFeeRows TuitionFeeRow[]
+  staffProfiles  StaffProfile[]
+
+  @@index([status])
+  @@index([sortOrder])
+  @@map("programs")
+}
+
+model ProgramSection {
+  id          String  @id @default(uuid()) @db.Uuid
+  programId   String  @map("program_id") @db.Uuid
+  sectionType String  @map("section_type")
+  title       String
+  subtitle    String?
+  body        Json?
+  imageId     String? @map("image_id") @db.Uuid
+  iconKey     String? @map("icon_key")
+  targetUrl   String? @map("target_url")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isEnabled   Boolean @default(true) @map("is_enabled")
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  image   Media?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([programId, sectionType, sortOrder])
+  @@map("program_sections")
+}
+
+model AdmissionPage {
+  id                  String        @id @default(uuid()) @db.Uuid
+  title               String
+  slug                String        @unique
+  intro               Json?
+  assessmentInfo      Json?         @map("assessment_info")
+  eligibility         Json?
+  campusSelectionCopy Json?         @map("campus_selection_copy")
+  contactInfo         Json?         @map("contact_info")
+  ctaText             String?       @map("cta_text")
+  ctaUrl              String?       @map("cta_url")
+  featuredImageId     String?       @map("featured_image_id") @db.Uuid
+  effectiveDate       DateTime?     @map("effective_date") @db.Date
+  status              ContentStatus @default(DRAFT)
+  sortOrder           Int           @default(0) @map("sort_order")
+  publishedAt         DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById         String?       @map("created_by_id") @db.Uuid
+  updatedById         String?       @map("updated_by_id") @db.Uuid
+  publishedById       String?       @map("published_by_id") @db.Uuid
+  archivedAt          DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  featuredImage Media? @relation(fields: [featuredImageId], references: [id], onDelete: SetNull)
+  createdBy     User?  @relation("AdmissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?  @relation("AdmissionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy   User?  @relation("AdmissionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  steps             AdmissionStep[]
+  requiredDocuments AdmissionRequiredDocument[]
+
+  @@index([status])
+  @@index([effectiveDate])
+  @@map("admission_pages")
+}
+
+model AdmissionStep {
+  id              String  @id @default(uuid()) @db.Uuid
+  admissionPageId String  @map("admission_page_id") @db.Uuid
+  stepNumber      Int     @map("step_number")
+  title           String
+  description     String
+  iconKey         String? @map("icon_key")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  admissionPage AdmissionPage @relation(fields: [admissionPageId], references: [id], onDelete: Cascade)
+
+  @@unique([admissionPageId, stepNumber])
+  @@map("admission_steps")
+}
+
+model AdmissionRequiredDocument {
+  id              String  @id @default(uuid()) @db.Uuid
+  admissionPageId String  @map("admission_page_id") @db.Uuid
+  title           String
+  description     String?
+  isRequired      Boolean @default(true) @map("is_required")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  admissionPage AdmissionPage @relation(fields: [admissionPageId], references: [id], onDelete: Cascade)
+
+  @@index([admissionPageId, sortOrder])
+  @@map("admission_required_documents")
+}
+
+model TuitionVersion {
+  id              String        @id @default(uuid()) @db.Uuid
+  academicYear    String        @map("academic_year")
+  title           String
+  intro           Json?
+  paymentTerms    Json?         @map("payment_terms")
+  discountNotes   Json?         @map("discount_notes")
+  policyNotes     Json?         @map("policy_notes")
+  estimatorRules  Json?         @map("estimator_rules")
+  contactInfo     Json?         @map("contact_info")
+  effectiveDate   DateTime      @map("effective_date") @db.Date
+  downloadMediaId String?       @map("download_media_id") @db.Uuid
+  featuredImageId String?       @map("featured_image_id") @db.Uuid
+  status          ContentStatus @default(DRAFT)
+  sortOrder       Int           @default(0) @map("sort_order")
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  updatedById     String?       @map("updated_by_id") @db.Uuid
+  publishedById   String?       @map("published_by_id") @db.Uuid
+  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  downloadMedia Media? @relation("TuitionDownload", fields: [downloadMediaId], references: [id], onDelete: SetNull)
+  featuredImage Media? @relation("TuitionFeaturedImage", fields: [featuredImageId], references: [id], onDelete: SetNull)
+  createdBy     User?  @relation("TuitionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy     User?  @relation("TuitionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy   User?  @relation("TuitionPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  feeRows        TuitionFeeRow[]
+  incidentalFees TuitionIncidentalFee[]
+
+  @@unique([academicYear, effectiveDate])
+  @@index([status])
+  @@index([effectiveDate])
+  @@map("tuition_versions")
+}
+
+model TuitionFeeRow {
+  id               String   @id @default(uuid()) @db.Uuid
+  tuitionVersionId String   @map("tuition_version_id") @db.Uuid
+  programId        String?  @map("program_id") @db.Uuid
+  campusId         String?  @map("campus_id") @db.Uuid
+  levelName        String   @map("level_name")
+  amount           Decimal? @db.Decimal(12, 2)
+  amountMin        Decimal? @map("amount_min") @db.Decimal(12, 2)
+  amountMax        Decimal? @map("amount_max") @db.Decimal(12, 2)
+  currency         String
+  billingPeriod    String   @map("billing_period")
+  isPopular        Boolean  @default(false) @map("is_popular")
+  notes            String?
+  sortOrder        Int      @default(0) @map("sort_order")
+
+  tuitionVersion TuitionVersion @relation(fields: [tuitionVersionId], references: [id], onDelete: Cascade)
+  program        Program?       @relation(fields: [programId], references: [id], onDelete: SetNull)
+  campus         Campus?        @relation(fields: [campusId], references: [id], onDelete: SetNull)
+
+  @@index([tuitionVersionId])
+  @@index([programId])
+  @@index([campusId])
+  @@map("tuition_fee_rows")
+}
+
+model TuitionIncidentalFee {
+  id               String   @id @default(uuid()) @db.Uuid
+  tuitionVersionId String   @map("tuition_version_id") @db.Uuid
+  title            String
+  description      String?
+  amount           Decimal? @db.Decimal(12, 2)
+  currency         String?
+  frequency        String?
+  isRequired       Boolean  @default(false) @map("is_required")
+  iconKey          String?  @map("icon_key")
+  sortOrder        Int      @default(0) @map("sort_order")
+
+  tuitionVersion TuitionVersion @relation(fields: [tuitionVersionId], references: [id], onDelete: Cascade)
+
+  @@map("tuition_incidental_fees")
+}
+
+model StaffProfile {
+  id            String        @id @default(uuid()) @db.Uuid
+  name          String
+  slug          String?       @unique
+  title         String
+  department    String?
+  staffGroup    String        @map("staff_group")
+  bio           Json?
+  quote         String?
+  office        String?
+  email         String?
+  phone         String?
+  photoMediaId  String?       @map("photo_media_id") @db.Uuid
+  campusId      String?       @map("campus_id") @db.Uuid
+  programId     String?       @map("program_id") @db.Uuid
+  showContact   Boolean       @default(false) @map("show_contact")
+  status        ContentStatus @default(DRAFT)
+  sortOrder     Int           @default(0) @map("sort_order")
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById   String?       @map("created_by_id") @db.Uuid
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  publishedById String?       @map("published_by_id") @db.Uuid
+  archivedAt    DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  photo       Media?   @relation(fields: [photoMediaId], references: [id], onDelete: SetNull)
+  campus      Campus?  @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  program     Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  createdBy   User?    @relation("StaffCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?    @relation("StaffUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy User?    @relation("StaffPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([staffGroup])
+  @@index([department])
+  @@index([campusId])
+  @@index([programId])
+  @@index([sortOrder])
+  @@map("staff_profiles")
+}
+
+model Award {
+  id              String        @id @default(uuid()) @db.Uuid
+  title           String
+  slug            String?       @unique
+  issuer          String?
+  awardType       String        @map("award_type")
+  awardDate       DateTime?     @map("award_date") @db.Date
+  year            Int?
+  description     Json?
+  mediaId         String?       @map("media_id") @db.Uuid
+  documentMediaId String?       @map("document_media_id") @db.Uuid
+  status          ContentStatus @default(DRAFT)
+  sortOrder       Int           @default(0) @map("sort_order")
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  updatedById     String?       @map("updated_by_id") @db.Uuid
+  publishedById   String?       @map("published_by_id") @db.Uuid
+  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  media       Media? @relation("AwardImage", fields: [mediaId], references: [id], onDelete: SetNull)
+  document    Media? @relation("AwardDocument", fields: [documentMediaId], references: [id], onDelete: SetNull)
+  createdBy   User?  @relation("AwardCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?  @relation("AwardUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy User?  @relation("AwardPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([awardType])
+  @@index([awardDate])
+  @@index([year])
+  @@index([sortOrder])
+  @@map("awards")
+}
+
+model Policy {
+  id              String        @id @default(uuid()) @db.Uuid
+  title           String
+  slug            String        @unique
+  policyType      String        @map("policy_type")
+  summary         String?
+  body            Json?
+  effectiveDate   DateTime?     @map("effective_date") @db.Date
+  versionLabel    String?       @map("version_label")
+  documentMediaId String?       @map("document_media_id") @db.Uuid
+  contactEmail    String?       @map("contact_email")
+  contactPhone    String?       @map("contact_phone")
+  status          ContentStatus @default(DRAFT)
+  sortOrder       Int           @default(0) @map("sort_order")
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById     String?       @map("created_by_id") @db.Uuid
+  updatedById     String?       @map("updated_by_id") @db.Uuid
+  publishedById   String?       @map("published_by_id") @db.Uuid
+  archivedAt      DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  document    Media? @relation(fields: [documentMediaId], references: [id], onDelete: SetNull)
+  createdBy   User?  @relation("PolicyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User?  @relation("PolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy User?  @relation("PolicyPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([policyType])
+  @@index([effectiveDate])
+  @@index([sortOrder])
+  @@map("policies")
+}
+
+model SiteSetting {
+  id           String           @id @default(uuid()) @db.Uuid
+  key          String           @unique
+  label        String
+  group        String
+  valueType    SettingValueType @map("value_type")
+  valueString  String?          @map("value_string")
+  valueNumber  Decimal?         @map("value_number") @db.Decimal(14, 4)
+  valueBoolean Boolean?         @map("value_boolean")
+  valueJson    Json?            @map("value_json")
+  mediaId      String?          @map("media_id") @db.Uuid
+  isPublic     Boolean          @default(true) @map("is_public")
+  updatedById  String?          @map("updated_by_id") @db.Uuid
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  media     Media? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([group])
+  @@index([isPublic])
+  @@map("site_settings")
+}
+
+model NavigationItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  parentId   String?  @map("parent_id") @db.Uuid
+  group      String
+  label      String
+  url        String?
+  iconKey    String?  @map("icon_key")
+  isExternal Boolean  @default(false) @map("is_external")
+  isEnabled  Boolean  @default(true) @map("is_enabled")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   NavigationItem?  @relation("NavigationHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children NavigationItem[] @relation("NavigationHierarchy")
+
+  @@unique([group, label, url])
+  @@index([group, sortOrder])
+  @@index([parentId])
+  @@map("navigation_items")
+}
+
+model Faq {
+  id            String        @id @default(uuid()) @db.Uuid
+  entityType    String        @map("entity_type")
+  entityId      String?       @map("entity_id") @db.Uuid
+  question      String
+  answer        String
+  status        ContentStatus @default(DRAFT)
+  sortOrder     Int           @default(0) @map("sort_order")
+  publishedAt   DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdById   String?       @map("created_by_id") @db.Uuid
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  publishedById String?       @map("published_by_id") @db.Uuid
+  archivedAt    DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy   User? @relation("FaqCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy   User? @relation("FaqUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedBy User? @relation("FaqPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, sortOrder])
+  @@index([status])
+  @@map("faqs")
+}
+
+model Cta {
+  id         String  @id @default(uuid()) @db.Uuid
+  entityType String  @map("entity_type")
+  entityId   String? @map("entity_id") @db.Uuid
+  label      String
+  url        String
+  style      String
+  sortOrder  Int     @default(0) @map("sort_order")
+  isEnabled  Boolean @default(true) @map("is_enabled")
+
+  @@index([entityType, entityId, sortOrder])
+  @@map("ctas")
+}
+
+model ContentStatusHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id") @db.Uuid
+  fromStatus  String?  @map("from_status")
+  toStatus    String   @map("to_status")
+  changedById String?  @map("changed_by_id") @db.Uuid
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  changedBy User? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([changedById])
+  @@map("content_status_history")
+}

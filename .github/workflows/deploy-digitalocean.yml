@@ -1,0 +1,134 @@
+name: Deploy to DigitalOcean
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: digitalocean-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      APP_DIR: ${{ vars.DROPLET_APP_DIR || '/var/www/bandos-panha-school' }}
+      SYSTEMD_SERVICE: ${{ vars.DROPLET_SYSTEMD_SERVICE || 'bandos-panha-school' }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Run CI checks
+        run: npm run db:validate && npm run lint
+
+      - name: Package application
+        run: |
+          tar \
+            --exclude='./.git' \
+            --exclude='./node_modules' \
+            --exclude='./.next' \
+            --exclude='./.env' \
+            --exclude='./.env.*' \
+            --exclude='./.media' \
+            --exclude='./*.log' \
+            --exclude='./tsconfig.tsbuildinfo' \
+            -czf /tmp/bandos-panha-school-deploy.tar.gz .
+
+      - name: Configure SSH
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_PRIVATE_KEY || secrets.DROPLET_SSH_KEY }}
+        run: |
+          test -n "$DROPLET_HOST"
+          test -n "$DROPLET_SSH_KEY"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/digitalocean_deploy_key
+          chmod 600 ~/.ssh/digitalocean_deploy_key
+          ssh-keyscan -H "$DROPLET_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload application archive
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+        run: |
+          test -n "$DROPLET_USER"
+          scp -i ~/.ssh/digitalocean_deploy_key /tmp/bandos-panha-school-deploy.tar.gz \
+            "$DROPLET_USER@$DROPLET_HOST:/tmp/bandos-panha-school-deploy.tar.gz"
+
+      - name: Deploy on droplet
+        env:
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+        run: |
+          ssh -i ~/.ssh/digitalocean_deploy_key "$DROPLET_USER@$DROPLET_HOST" \
+            "APP_DIR='$APP_DIR' SYSTEMD_SERVICE='$SYSTEMD_SERVICE' bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          case "$APP_DIR" in
+            /var/www/bandos-panha-school|/var/www/bandos-panha-school/*) ;;
+            *)
+              echo "Refusing to deploy outside /var/www/bandos-panha-school: $APP_DIR" >&2
+              exit 1
+              ;;
+          esac
+
+          if [ ! -f "$APP_DIR/.env.production" ]; then
+            echo "Missing $APP_DIR/.env.production on droplet." >&2
+            exit 1
+          fi
+
+          mkdir -p "$APP_DIR/logs"
+
+          find "$APP_DIR" -mindepth 1 -maxdepth 1 \
+            ! -name '.env.production' \
+            ! -name '.media' \
+            ! -name 'logs' \
+            ! -name 'node_modules' \
+            ! -name '.next' \
+            -exec rm -rf {} +
+
+          tar -xzf /tmp/bandos-panha-school-deploy.tar.gz -C "$APP_DIR"
+          rm -f /tmp/bandos-panha-school-deploy.tar.gz
+          chmod +x "$APP_DIR"/scripts/*.sh
+
+          cd "$APP_DIR"
+          PROCESS_MANAGER=systemd SYSTEMD_SERVICE="$SYSTEMD_SERVICE" npm run deploy:production
+
+          wait_for_url() {
+            url="$1"
+            attempts="${2:-30}"
+            delay_seconds="${3:-2}"
+
+            for attempt in $(seq 1 "$attempts"); do
+              if curl -fsS -o /dev/null "$url"; then
+                echo "Verified $url"
+                return 0
+              fi
+
+              echo "Waiting for $url ($attempt/$attempts)..."
+              sleep "$delay_seconds"
+            done
+
+            echo "Timed out waiting for $url" >&2
+            return 1
+          }
+
+          wait_for_url https://bandospanha.com/
+          wait_for_url https://bandospanha.com/admin/login
+          REMOTE
