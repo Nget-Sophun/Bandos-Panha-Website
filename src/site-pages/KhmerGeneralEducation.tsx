@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { 
   Download,
@@ -13,8 +14,10 @@ import {
   Languages, 
   ShieldCheck, 
   Sparkles,
-  Trophy
+  Trophy,
+  Expand
 } from 'lucide-react';
+import { ImageLightboxModal } from '@/components/ImageLightboxModal';
 import { CoreLearningAreasSection, type CoreLearningAreaItem } from '@/components/CoreLearningAreasSection';
 import { DevelopmentalMilestonesSection, type DevelopmentalMilestoneItem } from '@/components/DevelopmentalMilestonesSection';
 import { ExpandHorizonsSection } from '@/components/ExpandHorizonsSection';
@@ -161,6 +164,7 @@ const programBenefits: ProgramBenefitItem[] = [
 ];
 
 export function KhmerGeneralEducation() {
+  const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
   return (
     <div className="flex min-h-screen bg-surface">
       <SectionSidebar items={sidebarItems} />
@@ -341,19 +345,52 @@ export function KhmerGeneralEducation() {
         <section id="life-at-bandos-panha" className="scroll-mt-28 px-6 lg:px-16 py-14 sm:py-24 bg-surface">
           <div className="max-w-7xl mx-auto">
             <h2 className="text-3xl sm:text-4xl font-headline font-bold text-primary mb-10 sm:mb-12 text-center">Life at Bandos Panha</h2>
-            <div className="columns-1 md:columns-2 lg:columns-3 gap-6 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {galleryImages.map((img, idx) => (
-                <div key={idx} className="rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-500 group">
+                <div
+                  aria-label={`View full photo ${idx + 1}`}
+                  className="rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group relative cursor-pointer border border-outline-variant/15 hover:-translate-y-1 aspect-[4/3]"
+                  key={idx}
+                  onClick={() => setActiveLightboxIndex(idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveLightboxIndex(idx);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
                   <img 
-                    alt={`Gallery ${idx}`} 
-                    className="w-full group-hover:scale-105 transition-transform duration-700" 
-                    src={img}
+                    alt={`Gallery ${idx + 1}`} 
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700" 
+                    loading="lazy"
                     referrerPolicy="no-referrer"
+                    src={img}
                   />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+                    <div className="flex items-center justify-between text-white">
+                      <span className="text-xs sm:text-sm font-semibold truncate pr-2 font-headline">{`Khmer Program • Photo ${idx + 1}`}</span>
+                      <span className="p-2 rounded-full bg-white/20 backdrop-blur-sm text-white shrink-0 hover:bg-white/30 transition-colors">
+                        <Expand className="w-4 h-4" />
+                      </span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
+
+          <ImageLightboxModal
+            currentIndex={activeLightboxIndex ?? 0}
+            images={galleryImages.map((url, idx) => ({
+              url,
+              alt: `Khmer Program Photo ${idx + 1}`,
+            }))}
+            isOpen={activeLightboxIndex !== null}
+            onClose={() => setActiveLightboxIndex(null)}
+            onNavigate={(index) => setActiveLightboxIndex(index)}
+          />
         </section>
 
         <ExpandHorizonsSection

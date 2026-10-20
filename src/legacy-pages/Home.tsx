@@ -172,13 +172,15 @@ export function Home() {
           <div className="space-y-24">
             {programs.map((program, idx) => (
               <div key={idx} className={`flex flex-col md:flex-row items-center gap-12 lg:gap-20 ${program.reverse ? 'md:flex-row-reverse' : ''}`}>
-                <div className="w-full md:w-1/2 rounded-3xl overflow-hidden shadow-2xl">
-                  <img 
-                    className="w-full aspect-[4/3] object-cover" 
-                    src={program.image} 
-                    alt={program.title}
-                    referrerPolicy="no-referrer"
-                  />
+                <div className="w-full md:w-1/2 flex justify-center">
+                  <div className="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl bg-white">
+                    <img 
+                      className="w-full aspect-square object-cover object-[center_20%]" 
+                      src={program.image} 
+                      alt={program.title}
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
                 </div>
                 <div className="w-full md:w-1/2">
                   <div className={`w-16 h-16 ${program.color} text-white rounded-2xl flex items-center justify-center mb-8`}>
@@ -352,25 +354,17 @@ export function Home() {
       </section>
 
       {/* Gallery */}
-      <section className="py-32 bg-surface-container-low overflow-hidden">
+      <section className="py-20 sm:py-32 bg-surface-container-low overflow-hidden">
         <div className="max-w-screen-2xl mx-auto px-8 mb-12">
           <h2 className="text-4xl lg:text-5xl font-headline font-black text-primary text-center tracking-tight">Life at Bandos Panha</h2>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 px-4">
-          <div className="space-y-4">
-            <img className="w-full h-64 object-cover rounded-xl shadow-lg" src={gallery[0]} alt="Gallery 1" referrerPolicy="no-referrer" />
-            <img className="w-full h-96 object-cover rounded-xl shadow-lg" src={gallery[1]} alt="Gallery 2" referrerPolicy="no-referrer" />
-          </div>
-          <div className="space-y-4 pt-12">
-            <img className="w-full h-80 object-cover rounded-xl shadow-lg" src={gallery[2]} alt="Gallery 3" referrerPolicy="no-referrer" />
-            <img className="w-full h-72 object-cover rounded-xl shadow-lg" src={gallery[3]} alt="Gallery 4" referrerPolicy="no-referrer" />
-          </div>
-          <div className="space-y-4">
-            <img className="w-full h-[500px] object-cover rounded-xl shadow-lg" src={gallery[4]} alt="Gallery 5" referrerPolicy="no-referrer" />
-          </div>
-          <div className="space-y-4 pt-8">
-            <img className="w-full h-64 object-cover rounded-xl shadow-lg" src={gallery[5]} alt="Gallery 6" referrerPolicy="no-referrer" />
-            <img className="w-full h-80 object-cover rounded-xl shadow-lg" src={gallery[6]} alt="Gallery 7" referrerPolicy="no-referrer" />
+        <div className="max-w-screen-2xl mx-auto px-4 sm:px-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {gallery.map((url, idx) => (
+              <div key={idx} className="overflow-hidden rounded-xl shadow-lg group aspect-[4/3]">
+                <img className="w-full h-full block object-cover group-hover:scale-105 transition-transform duration-500" src={url} alt={`Gallery ${idx + 1}`} referrerPolicy="no-referrer" />
+              </div>
+            ))}
           </div>
         </div>
       </section>

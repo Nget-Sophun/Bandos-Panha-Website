@@ -10,9 +10,10 @@ import {
   ExternalLink, 
   Navigation, 
   ChevronDown,
-  ArrowRight,
-  MessageSquare,
-  Clock
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Send
 } from 'lucide-react';
 import { useState } from 'react';
 import type { PublicCampus } from '@/lib/campuses';
@@ -20,40 +21,40 @@ import type { PublicSiteSettings } from '@/lib/settings';
 
 function getContactCards(settings: PublicSiteSettings) {
   return [
-  {
-    title: 'Main Office',
-    icon: <MapPin className="w-6 h-6" />,
-    content: (
-      <p className="text-on-surface-variant leading-relaxed">
-        <a className="hover:text-primary" href={settings.mapUrl} rel="noreferrer" target="_blank">
-          Open main campus map
-        </a>
-      </p>
-    ),
-    border: false
-  },
-  {
-    title: 'Phone Support',
-    icon: <Phone className="w-6 h-6" />,
-    content: (
-      <div className="space-y-1">
-        <p className="text-on-surface-variant leading-relaxed">{settings.mainPhone}</p>
-        <p className="text-on-surface-variant leading-relaxed">Mon - Fri, 8:00 AM - 5:00 PM</p>
-      </div>
-    ),
-    border: true
-  },
-  {
-    title: 'Email Us',
-    icon: <Mail className="w-6 h-6" />,
-    content: (
-      <div className="space-y-1">
-        <p className="text-on-surface-variant leading-relaxed">{settings.mainEmail}</p>
-        <p className="text-on-surface-variant leading-relaxed">Admissions and general inquiries</p>
-      </div>
-    ),
-    border: false
-  }
+    {
+      title: 'Main Office',
+      icon: <MapPin className="w-6 h-6" />,
+      content: (
+        <p className="text-on-surface-variant leading-relaxed">
+          <a className="hover:text-primary transition-colors" href={settings.mapUrl} rel="noreferrer" target="_blank">
+            Open main campus map
+          </a>
+        </p>
+      ),
+      border: false
+    },
+    {
+      title: 'Phone Support',
+      icon: <Phone className="w-6 h-6" />,
+      content: (
+        <div className="space-y-1">
+          <p className="text-on-surface-variant leading-relaxed">{settings.mainPhone}</p>
+          <p className="text-on-surface-variant text-sm">Mon - Fri, 8:00 AM - 5:00 PM</p>
+        </div>
+      ),
+      border: true
+    },
+    {
+      title: 'Email Us',
+      icon: <Mail className="w-6 h-6" />,
+      content: (
+        <div className="space-y-1">
+          <p className="text-on-surface-variant leading-relaxed">{settings.mainEmail}</p>
+          <p className="text-on-surface-variant text-sm">Admissions and general inquiries</p>
+        </div>
+      ),
+      border: false
+    }
   ];
 }
 
@@ -72,11 +73,81 @@ const faqs = [
   }
 ];
 
+type InquiryFormData = {
+  name: string;
+  phone: string;
+  email: string;
+  inquiryType: string;
+  message: string;
+};
+
+const initialFormData: InquiryFormData = {
+  name: '',
+  phone: '',
+  email: '',
+  inquiryType: 'New Admissions',
+  message: '',
+};
+
 export function ContactUs({ settings, campuses }: { settings: PublicSiteSettings; campuses: PublicCampus[] }) {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const contactCards = getContactCards(settings);
   const phnomPenhCampuses = campuses.filter((campus) => campus.province === 'Phnom Penh' || campus.city === 'Phnom Penh').length;
   const provinceCampuses = Math.max(campuses.length - phnomPenhCampuses, 0);
+
+  // Inquiry form state
+  const [formData, setFormData] = useState<InquiryFormData>(initialFormData);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [successMessage, setSuccessMessage] = useState<string>('');
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
+      setStatus('error');
+      setErrorMessage('Please fill in your name, email, and message.');
+      return;
+    }
+
+    setStatus('loading');
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(data?.message || 'Failed to send your inquiry. Please try again.');
+      }
+
+      setStatus('success');
+      setSuccessMessage(data?.message || 'Thank you! Your inquiry has been sent — our team will contact you within 24 hours.');
+      setFormData(initialFormData);
+    } catch (err) {
+      setStatus('error');
+      setErrorMessage(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+    }
+  };
+
+  const handleReset = () => {
+    setStatus('idle');
+    setErrorMessage('');
+    setSuccessMessage('');
+    setFormData(initialFormData);
+  };
 
   return (
     <main className="w-full">
@@ -106,7 +177,7 @@ export function ContactUs({ settings, campuses }: { settings: PublicSiteSettings
             transition={{ delay: 0.2 }}
             className="mx-auto max-w-3xl text-base sm:text-xl font-light leading-relaxed text-white/90"
           >
-            We are here to help you with admissions, programs, and general inquiries. Start your academic journey with Cambodia's leading educational institution.
+            We are here to help you with admissions, programs, and general inquiries. Start your academic journey with Cambodia&apos;s leading educational institution.
           </motion.p>
         </div>
       </header>
@@ -134,58 +205,134 @@ export function ContactUs({ settings, campuses }: { settings: PublicSiteSettings
         {/* Inquiry Form & Map */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 mb-20 sm:mb-32 items-start">
           <div className="bg-surface-container-low p-6 sm:p-10 md:p-12 rounded-3xl shadow-sm">
-            <div className="mb-10">
-              <h2 className="text-2xl sm:text-3xl font-headline font-bold mb-4 text-primary">Send an Inquiry</h2>
+            <div className="mb-8">
+              <h2 className="text-2xl sm:text-3xl font-headline font-bold mb-3 text-primary">Send an Inquiry</h2>
               <p className="text-on-surface-variant">Fill out the form below and our admissions team will contact you within 24 hours.</p>
             </div>
-            <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            {status === 'success' ? (
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="rounded-2xl border border-emerald-200 bg-emerald-50/90 p-8 text-center"
+              >
+                <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h3 className="text-xl font-bold font-headline text-emerald-950 mb-2">Inquiry Received</h3>
+                <p className="text-emerald-800 text-sm leading-relaxed mb-6">
+                  {successMessage}
+                </p>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="px-6 py-2.5 bg-emerald-700 text-white text-sm font-semibold rounded-xl hover:bg-emerald-800 transition-colors shadow-sm"
+                >
+                  Send Another Inquiry
+                </button>
+              </motion.div>
+            ) : (
+              <form className="space-y-6" onSubmit={handleSubmit}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label htmlFor="inquiry-name" className="text-sm font-bold text-on-surface-variant ml-1">Full Name *</label>
+                    <input 
+                      id="inquiry-name"
+                      className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:opacity-50" 
+                      placeholder="Your name" 
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      disabled={status === 'loading'}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="inquiry-phone" className="text-sm font-bold text-on-surface-variant ml-1">Phone Number</label>
+                    <input 
+                      id="inquiry-phone"
+                      className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:opacity-50" 
+                      placeholder={settings.mainPhone || '+855 23 999 888'} 
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      disabled={status === 'loading'}
+                    />
+                  </div>
+                </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-on-surface-variant ml-1">Full Name</label>
+                  <label htmlFor="inquiry-email" className="text-sm font-bold text-on-surface-variant ml-1">Email Address *</label>
                   <input 
-                    className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" 
-                    placeholder="Your name" 
-                    type="text"
+                    id="inquiry-email"
+                    className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:opacity-50" 
+                    placeholder="email@example.com" 
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    disabled={status === 'loading'}
+                    required
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-on-surface-variant ml-1">Phone Number</label>
-                  <input 
-                    className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" 
-                    placeholder={settings.mainPhone} 
-                    type="tel"
-                  />
+                  <label htmlFor="inquiry-type" className="text-sm font-bold text-on-surface-variant ml-1">Inquiry Type</label>
+                  <select 
+                    id="inquiry-type"
+                    className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all appearance-none cursor-pointer disabled:opacity-50"
+                    name="inquiryType"
+                    value={formData.inquiryType}
+                    onChange={handleChange}
+                    disabled={status === 'loading'}
+                  >
+                    <option value="New Admissions">New Admissions</option>
+                    <option value="Academic Programs">Academic Programs</option>
+                    <option value="Career Opportunities">Career Opportunities</option>
+                    <option value="General Inquiries">General Inquiries</option>
+                  </select>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-on-surface-variant ml-1">Email Address</label>
-                <input 
-                  className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all" 
-                  placeholder="email@example.com" 
-                  type="email"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-on-surface-variant ml-1">Inquiry Type</label>
-                <select className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all appearance-none cursor-pointer">
-                  <option>New Admissions</option>
-                  <option>Academic Programs</option>
-                  <option>Career Opportunities</option>
-                  <option>General Inquiries</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-bold text-on-surface-variant ml-1">Message</label>
-                <textarea 
-                  className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none" 
-                  placeholder="How can we help you?" 
-                  rows={4}
-                ></textarea>
-              </div>
-              <button className="w-full py-4 bg-primary text-white font-bold rounded-xl shadow-lg hover:bg-primary-container transition-all active:scale-[0.98]">
-                Submit Inquiry
-              </button>
-            </form>
+                <div className="space-y-2">
+                  <label htmlFor="inquiry-message" className="text-sm font-bold text-on-surface-variant ml-1">Message *</label>
+                  <textarea 
+                    id="inquiry-message"
+                    className="w-full bg-white border border-outline-variant/20 rounded-xl p-4 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none disabled:opacity-50" 
+                    placeholder="How can we help you?" 
+                    rows={4}
+                    name="message"
+                    value={formData.message}
+                    onChange={handleChange}
+                    disabled={status === 'loading'}
+                    required
+                  ></textarea>
+                </div>
+
+                {status === 'error' && (
+                  <div className="rounded-xl border border-red-200 bg-red-50/90 p-4 text-sm text-red-800 flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                    <span>{errorMessage || 'Something went wrong. Please try again.'}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={status === 'loading'}
+                  className="w-full py-4 bg-primary text-white font-bold rounded-xl shadow-lg hover:bg-primary-container transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {status === 'loading' ? (
+                    <>
+                      <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      <span>Sending Inquiry...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Submit Inquiry</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
           </div>
 
           <div className="space-y-8 lg:space-y-12">
@@ -214,7 +361,7 @@ export function ContactUs({ settings, campuses }: { settings: PublicSiteSettings
             </div>
             <div className="bg-secondary-container/20 p-8 rounded-3xl border-l-8 border-secondary shadow-sm">
               <div className="flex items-start gap-4">
-                <Clock className="w-6 h-6 text-secondary mt-1" />
+                <Clock className="w-6 h-6 text-secondary mt-1 shrink-0" />
                 <div>
                   <h4 className="text-xl font-headline font-bold mb-2 text-primary">Visit Us Today</h4>
                   <p className="text-on-surface-variant leading-relaxed">
@@ -240,33 +387,33 @@ export function ContactUs({ settings, campuses }: { settings: PublicSiteSettings
           </div>
           {campuses.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {campuses.map((campus) => {
-              const campusPhone = campus.phone ?? settings.mainPhone;
+              {campuses.map((campus) => {
+                const campusPhone = campus.phone ?? settings.mainPhone;
 
-              return (
-              <div key={campus.slug} className="p-8 rounded-2xl bg-surface-container-low hover:bg-white hover:shadow-xl transition-all duration-300 border border-transparent hover:border-outline-variant/10 group">
-                <h4 className="font-headline font-bold text-xl mb-2 text-primary">{campus.name}</h4>
-                <p className="text-sm text-on-surface-variant mb-6">{campus.address}</p>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold text-primary">
-                  <a className="flex items-center gap-2 hover:text-secondary transition-colors" href={`tel:${campusPhone.replace(/[^\d+]/g, '')}`}>
-                    <Phone className="w-4 h-4 text-secondary" /> {campusPhone}
-                  </a>
-                  <a
-                    className="flex items-center gap-2 cursor-pointer hover:text-secondary transition-colors"
-                    href={campus.mapUrl ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(campus.name + ' ' + campus.address)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Navigation className="w-4 h-4 text-secondary" /> Directions
-                  </a>
-                </div>
-                <Link className="mt-6 inline-flex text-xs font-bold uppercase tracking-widest text-primary hover:text-secondary transition-colors" href={`/campuses/${campus.slug}`}>
-                  View Campus
-                </Link>
-              </div>
-              );
-            })}
-          </div>
+                return (
+                  <div key={campus.slug} className="p-8 rounded-2xl bg-surface-container-low hover:bg-white hover:shadow-xl transition-all duration-300 border border-transparent hover:border-outline-variant/10 group">
+                    <h3 className="font-headline font-bold text-xl mb-2 text-primary">{campus.name}</h3>
+                    <p className="text-sm text-on-surface-variant mb-6">{campus.address}</p>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-bold text-primary">
+                      <a className="flex items-center gap-2 hover:text-secondary transition-colors" href={`tel:${campusPhone.replace(/[^\d+]/g, '')}`}>
+                        <Phone className="w-4 h-4 text-secondary" /> {campusPhone}
+                      </a>
+                      <a
+                        className="flex items-center gap-2 cursor-pointer hover:text-secondary transition-colors"
+                        href={campus.mapUrl ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(campus.name + ' ' + campus.address)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <Navigation className="w-4 h-4 text-secondary" /> Directions
+                      </a>
+                    </div>
+                    <Link className="mt-6 inline-flex text-xs font-bold uppercase tracking-widest text-primary hover:text-secondary transition-colors" href={`/campuses/${campus.slug}`}>
+                      View Campus
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div className="rounded-2xl bg-surface-container-low p-8 text-center text-on-surface-variant">
               Published campus information will appear here once it is available.

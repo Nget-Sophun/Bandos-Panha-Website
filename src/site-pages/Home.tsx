@@ -15,7 +15,9 @@ import {
   Heart,
   ArrowRight,
   Building2,
+  Expand,
 } from 'lucide-react';
+import { ImageLightboxModal } from '@/components/ImageLightboxModal';
 import type { HomeImage, HomePageContent, HomeTrustIconKey } from '@/lib/home-content';
 
 export type HomeProgramFeature = {
@@ -119,6 +121,8 @@ export function Home({
   const displayedPartnerLogos = shouldAnimatePartnerLogos ? [...partnerLogos, ...partnerLogos] : partnerLogos;
   const localizeNewsText = (english: string, khmer?: string | null) =>
     locale === 'km' && khmer?.trim() ? khmer : english;
+  const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
+  const validGalleryImages = (content.gallery?.images ?? []).filter((image) => Boolean(image?.url?.trim()));
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -249,13 +253,15 @@ export function Home({
                 return (
                   <div key={program.slug} className={`flex flex-col md:flex-row items-center gap-8 sm:gap-12 lg:gap-20 ${visual.reverse ? 'md:flex-row-reverse' : ''}`}>
                     {program.image ? (
-                      <div className="w-full md:w-1/2 rounded-3xl overflow-hidden shadow-2xl">
-                        <img 
-                          className="w-full aspect-[4/3] object-cover" 
-                          src={program.image} 
-                          alt={program.title}
-                          referrerPolicy="no-referrer"
-                        />
+                      <div className="w-full md:w-1/2 flex justify-center">
+                        <div className="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl bg-white">
+                          <img 
+                            className="w-full aspect-square object-cover object-[center_20%]" 
+                            src={program.image} 
+                            alt={program.title}
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
                       </div>
                     ) : null}
                     <div className="w-full md:w-1/2">
@@ -460,27 +466,63 @@ export function Home({
       </section>
 
       {/* Gallery */}
-      <section className="py-16 sm:py-24 lg:py-32 bg-surface-container-low overflow-hidden">
+      <section id="life-at-bandos-panha" className="scroll-mt-28 py-16 sm:py-24 lg:py-32 bg-surface-container-low overflow-hidden">
         <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 mb-10 sm:mb-12">
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-headline font-black text-primary text-center tracking-tight">{content.gallery.title}</h2>
+          <p className="mt-3 text-center text-sm sm:text-base text-on-surface-variant max-w-xl mx-auto font-body">
+            A glimpse into the daily learning, vibrant activities, and joyful community at Bandos Panha School.
+          </p>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 px-4">
-          <div className="space-y-3 sm:space-y-4">
-            <img className="w-full h-40 sm:h-64 object-cover rounded-xl shadow-lg" src={content.gallery.images[0].url} alt={content.gallery.images[0].alt} referrerPolicy="no-referrer" />
-            <img className="w-full h-56 sm:h-96 object-cover rounded-xl shadow-lg" src={content.gallery.images[1].url} alt={content.gallery.images[1].alt} referrerPolicy="no-referrer" />
+
+        {validGalleryImages.length > 0 ? (
+          <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+              {validGalleryImages.map((image, index) => (
+                <div
+                  aria-label={`View full photo: ${image.alt || `Photo ${index + 1}`}`}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border border-outline-variant/20 aspect-[4/3]"
+                  key={`${image.url}-${index}`}
+                  onClick={() => setActiveLightboxIndex(index)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveLightboxIndex(index);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <img
+                    alt={image.alt || `Life at Bandos Panha photo ${index + 1}`}
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    src={image.url}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+                    <div className="flex items-center justify-between text-white">
+                      <span className="text-xs sm:text-sm font-semibold truncate pr-2 font-headline">{image.alt || 'Life at Bandos Panha'}</span>
+                      <span className="p-2 rounded-full bg-white/20 backdrop-blur-sm text-white shrink-0 hover:bg-white/30 transition-colors">
+                        <Expand className="w-4 h-4" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="space-y-3 sm:space-y-4 pt-8 sm:pt-12">
-            <img className="w-full h-48 sm:h-80 object-cover rounded-xl shadow-lg" src={content.gallery.images[2].url} alt={content.gallery.images[2].alt} referrerPolicy="no-referrer" />
-            <img className="w-full h-44 sm:h-72 object-cover rounded-xl shadow-lg" src={content.gallery.images[3].url} alt={content.gallery.images[3].alt} referrerPolicy="no-referrer" />
-          </div>
-          <div className="space-y-3 sm:space-y-4">
-            <img className="w-full h-72 sm:h-[500px] object-cover rounded-xl shadow-lg" src={content.gallery.images[4].url} alt={content.gallery.images[4].alt} referrerPolicy="no-referrer" />
-          </div>
-          <div className="space-y-3 sm:space-y-4 pt-6 sm:pt-8">
-            <img className="w-full h-40 sm:h-64 object-cover rounded-xl shadow-lg" src={content.gallery.images[5].url} alt={content.gallery.images[5].alt} referrerPolicy="no-referrer" />
-            <img className="w-full h-48 sm:h-80 object-cover rounded-xl shadow-lg" src={content.gallery.images[6].url} alt={content.gallery.images[6].alt} referrerPolicy="no-referrer" />
-          </div>
-        </div>
+        ) : null}
+
+        <ImageLightboxModal
+          currentIndex={activeLightboxIndex ?? 0}
+          images={validGalleryImages.map((img) => ({
+            url: img.url,
+            alt: img.alt,
+          }))}
+          isOpen={activeLightboxIndex !== null}
+          onClose={() => setActiveLightboxIndex(null)}
+          onNavigate={(index) => setActiveLightboxIndex(index)}
+        />
       </section>
 
     </main>

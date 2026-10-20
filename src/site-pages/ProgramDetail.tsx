@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import {
@@ -8,6 +9,7 @@ import {
   BookOpen,
   Castle,
   Download,
+  Expand,
   GraduationCap,
   Image as ImageIcon,
   Languages,
@@ -16,6 +18,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { ImageLightboxModal } from '@/components/ImageLightboxModal';
 
 import { CoreLearningAreasSection, type CoreLearningAreaItem } from '@/components/CoreLearningAreasSection';
 import { DevelopmentalMilestonesSection, type DevelopmentalMilestoneItem } from '@/components/DevelopmentalMilestonesSection';
@@ -158,6 +161,7 @@ function defaultStandards(): ProgramBenefitItem[] {
 }
 
 export function ProgramDetail({ program, relatedPrograms }: ProgramDetailProps) {
+  const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
   const learningAreas = program.coreLearningAreas.length > 0 ? program.coreLearningAreas : fallbackLearningAreas;
   const whyMatters = program.whyMatters.length > 0 ? program.whyMatters : defaultWhyMatters(program);
   const levels: ProgramLevelItem[] = program.levels.map((level, index) => ({
@@ -372,20 +376,56 @@ export function ProgramDetail({ program, relatedPrograms }: ProgramDetailProps) 
 
         <section id="life-at-bandos-panha" className={`scroll-mt-28 bg-surface px-6 py-14 sm:py-20 lg:px-16 lg:py-24 ${fullBleedSectionClassName}`}>
           <div className="mx-auto max-w-7xl">
-            <h2 className="mb-12 text-center font-headline text-4xl font-bold text-primary">Life at Bandos Panha</h2>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 className="mb-4 text-center font-headline text-4xl font-bold text-primary">Life at Bandos Panha</h2>
+            <p className="mb-12 text-center text-on-surface-variant max-w-2xl mx-auto">
+              Moments of joyful exploration, disciplined study, and campus camaraderie in our {program.name}.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {galleryImages.map((image, index) => (
-                <div className="aspect-[4/3] overflow-hidden rounded-2xl shadow-sm" key={`${image}-${index}`}>
+                <div
+                  aria-label={`View full photo ${index + 1}`}
+                  className="group relative cursor-pointer overflow-hidden rounded-2xl bg-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border border-outline-variant/15 aspect-[4/3]"
+                  key={`${image}-${index}`}
+                  onClick={() => setActiveLightboxIndex(index)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setActiveLightboxIndex(index);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
                   <img
                     alt={`${program.name} gallery ${index + 1}`}
-                    className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                    loading="lazy"
                     referrerPolicy="no-referrer"
                     src={image}
                   />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+                    <div className="flex items-center justify-between text-white">
+                      <span className="text-xs sm:text-sm font-semibold truncate pr-2 font-headline">{`${program.name} • Photo ${index + 1}`}</span>
+                      <span className="p-2 rounded-full bg-white/20 backdrop-blur-sm text-white shrink-0 hover:bg-white/30 transition-colors">
+                        <Expand className="w-4 h-4" />
+                      </span>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
+
+          <ImageLightboxModal
+            currentIndex={activeLightboxIndex ?? 0}
+            images={galleryImages.map((url, index) => ({
+              url,
+              alt: `${program.name} photo ${index + 1}`,
+            }))}
+            isOpen={activeLightboxIndex !== null}
+            onClose={() => setActiveLightboxIndex(null)}
+            onNavigate={(index) => setActiveLightboxIndex(index)}
+          />
         </section>
 
         {relatedPrograms.length > 0 ? (

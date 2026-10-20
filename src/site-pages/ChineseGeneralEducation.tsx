@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { 
+import {
   Baby,
   Download,
   Globe, 
@@ -16,8 +17,10 @@ import {
   Users,
   Sparkles,
   Edit3,
+  Expand,
   Image as ImageIcon
 } from 'lucide-react';
+import { ImageLightboxModal } from '@/components/ImageLightboxModal';
 import { CoreLearningAreasSection, type CoreLearningAreaItem } from '@/components/CoreLearningAreasSection';
 import { DevelopmentalMilestonesSection, type DevelopmentalMilestoneItem } from '@/components/DevelopmentalMilestonesSection';
 import { LearningApproachSection, type LearningApproachHighlight } from '@/components/LearningApproachSection';
@@ -154,6 +157,7 @@ const programBenefits: ProgramBenefitItem[] = [
 ];
 
 export function ChineseGeneralEducation() {
+  const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null);
   return (
     <div className="flex min-h-screen bg-surface">
       <SectionSidebar items={sidebarItems} />
@@ -332,19 +336,52 @@ export function ChineseGeneralEducation() {
       <section id="life-at-bandos-panha" className="scroll-mt-28 py-14 sm:py-24 bg-surface">
         <div className="max-w-screen-2xl mx-auto px-5 sm:px-8 lg:px-12">
           <h2 className="text-3xl sm:text-4xl font-headline font-bold text-primary text-center mb-12 sm:mb-16">Life at Bandos Panha</h2>
-          <div className="columns-1 md:columns-2 lg:columns-3 gap-6 sm:gap-8 space-y-6 sm:space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {galleryImages.map((img, idx) => (
-              <div key={idx} className="overflow-hidden rounded-3xl bg-surface-container shadow-sm group">
+              <div
+                aria-label={`View full photo ${idx + 1}`}
+                className="overflow-hidden rounded-3xl bg-surface-container shadow-sm group relative cursor-pointer border border-outline-variant/15 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl aspect-[4/3]"
+                key={idx}
+                onClick={() => setActiveLightboxIndex(idx)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveLightboxIndex(idx);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+              >
                 <img 
-                  alt={`Gallery ${idx}`} 
-                  className="w-full h-auto hover:scale-105 transition-all duration-700" 
-                  src={img}
+                  alt={`Gallery photo ${idx + 1}`} 
+                  className="w-full h-full object-cover object-center hover:scale-105 transition-all duration-700" 
+                  loading="lazy"
                   referrerPolicy="no-referrer"
+                  src={img}
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+                  <div className="flex items-center justify-between text-white">
+                    <span className="text-xs sm:text-sm font-semibold truncate pr-2 font-headline">{`Chinese Program • Photo ${idx + 1}`}</span>
+                    <span className="p-2 rounded-full bg-white/20 backdrop-blur-sm text-white shrink-0 hover:bg-white/30 transition-colors">
+                      <Expand className="w-4 h-4" />
+                    </span>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         </div>
+
+        <ImageLightboxModal
+          currentIndex={activeLightboxIndex ?? 0}
+          images={galleryImages.map((url, idx) => ({
+            url,
+            alt: `Chinese Program Photo ${idx + 1}`,
+          }))}
+          isOpen={activeLightboxIndex !== null}
+          onClose={() => setActiveLightboxIndex(null)}
+          onNavigate={(index) => setActiveLightboxIndex(index)}
+        />
       </section>
 
       <ExpandHorizonsSection
