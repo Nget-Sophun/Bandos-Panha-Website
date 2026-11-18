@@ -69,6 +69,8 @@ export async function GET(_request: Request, { params }: MediaRouteProps) {
         'Content-Disposition': contentDisposition(media.fileName, media.mimeType),
         'Content-Length': String(object.contentLength),
         'Content-Type': media.mimeType,
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
       },
     });
   } catch {
