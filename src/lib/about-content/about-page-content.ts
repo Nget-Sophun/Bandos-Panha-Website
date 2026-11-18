@@ -257,6 +257,10 @@ function stringOr(value: unknown, fallback: string) {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
+function stringValueOr(value: unknown, fallback: string) {
+  return typeof value === 'string' ? value : fallback;
+}
+
 function nullableString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
@@ -336,7 +340,7 @@ function parseValuesText(value: string) {
   return lines(value)
     .map((line) => {
       const [iconKey, title, description] = splitLine(line);
-      return title && description ? { iconKey: safeIconKey(iconKey, 'check'), iconImage: emptyIconImage, title, description } : null;
+      return title || description ? { iconKey: safeIconKey(iconKey, 'check'), iconImage: emptyIconImage, title: title ?? '', description: description ?? '' } : null;
     })
     .filter((item): item is AboutPageContent['missionVision']['values'][number] => Boolean(item));
 }
@@ -363,17 +367,36 @@ function parseTrustCardsText(value: string) {
 function parseTimelineText(value: string) {
   return lines(value)
     .map((line) => {
-      const [year, title, description, iconKey, color] = splitLine(line);
-      return year && title && description
-        ? {
-            year,
-            title,
-            description,
-            iconKey: safeIconKey(iconKey, 'trophy'),
-            iconImage: emptyIconImage,
-            color: safeTimelineColor(color, 'primary'),
-          }
-        : null;
+      const parts = splitLine(line);
+      if (parts.length >= 3) {
+        const [year, title, description, iconKey, color] = parts;
+        return year && description
+          ? {
+              year,
+              title: title ?? '',
+              description,
+              iconKey: safeIconKey(iconKey, 'trophy'),
+              iconImage: emptyIconImage,
+              color: safeTimelineColor(color, 'primary'),
+            }
+          : null;
+      }
+
+      if (parts.length === 2) {
+        const [year, description] = parts;
+        return year && description
+          ? {
+              year,
+              title: '',
+              description,
+              iconKey: 'trophy',
+              iconImage: emptyIconImage,
+              color: 'primary',
+            }
+          : null;
+      }
+
+      return null;
     })
     .filter((item): item is AboutPageContent['timeline']['items'][number] => Boolean(item));
 }
@@ -406,7 +429,7 @@ function parseValuesFields(formData: FormData) {
     const title = titles[index] ?? '';
     const description = descriptions[index] ?? '';
 
-    return title && description
+    return title || description
       ? { iconKey: safeIconKey(iconKeys[index], 'check'), iconImage: iconImageFromMediaId(iconMediaIds[index]), title, description }
       : null;
   }).filter((item): item is AboutPageContent['missionVision']['values'][number] => Boolean(item));
@@ -460,7 +483,7 @@ function parseTimelineFields(formData: FormData) {
     const title = titles[index] ?? '';
     const description = descriptions[index] ?? '';
 
-    return year && title && description
+    return year && description
       ? {
           year,
           title,
@@ -524,22 +547,23 @@ function parseContentRecord(value: unknown): AboutPageContent {
         })
       : defaultAboutPageContent.stats,
     missionVision: {
-      visionTitle: stringOr(missionVision.visionTitle, defaultAboutPageContent.missionVision.visionTitle),
-      visionBody: stringOr(missionVision.visionBody, defaultAboutPageContent.missionVision.visionBody),
-      missionTitle: stringOr(missionVision.missionTitle, defaultAboutPageContent.missionVision.missionTitle),
-      missionBody: stringOr(missionVision.missionBody, defaultAboutPageContent.missionVision.missionBody),
-      valuesTitle: stringOr(missionVision.valuesTitle, defaultAboutPageContent.missionVision.valuesTitle),
+      visionTitle: stringValueOr(missionVision.visionTitle, defaultAboutPageContent.missionVision.visionTitle),
+      visionBody: stringValueOr(missionVision.visionBody, defaultAboutPageContent.missionVision.visionBody),
+      missionTitle: stringValueOr(missionVision.missionTitle, defaultAboutPageContent.missionVision.missionTitle),
+      missionBody: stringValueOr(missionVision.missionBody, defaultAboutPageContent.missionVision.missionBody),
+      valuesTitle: stringValueOr(missionVision.valuesTitle, defaultAboutPageContent.missionVision.valuesTitle),
       values: Array.isArray(missionVision.values)
-        ? missionVision.values.map((item, index) => {
-            const value = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
-            const fallback = defaultAboutPageContent.missionVision.values[index] ?? defaultAboutPageContent.missionVision.values[0];
-            return {
-              iconKey: safeIconKey(value.iconKey, fallback.iconKey),
-              iconImage: imageFromRecord(value.iconImage, fallback.iconImage),
-              title: stringOr(value.title, fallback.title),
-              description: stringOr(value.description, fallback.description),
-            };
-          })
+        ? missionVision.values
+            .map((item) => {
+              const value = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+              return {
+                iconKey: safeIconKey(value.iconKey, 'check'),
+                iconImage: imageFromRecord(value.iconImage, emptyIconImage),
+                title: typeof value.title === 'string' ? value.title : '',
+                description: typeof value.description === 'string' ? value.description : '',
+              };
+            })
+            .filter((item) => item.title || item.description)
         : defaultAboutPageContent.missionVision.values,
     },
     philosophy: {
@@ -596,9 +620,12 @@ function parseContentRecord(value: unknown): AboutPageContent {
         ? timeline.items.map((item, index) => {
             const timelineItem = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
             const fallback = defaultAboutPageContent.timeline.items[index] ?? defaultAboutPageContent.timeline.items[0];
+            const rawTitle = typeof timelineItem.title === 'string' ? timelineItem.title.trim() : (fallback?.title ?? '');
+            const title = rawTitle === '""' || rawTitle === '\"\"' ? '' : rawTitle;
+
             return {
               year: stringOr(timelineItem.year, fallback.year),
-              title: stringOr(timelineItem.title, fallback.title),
+              title,
               description: stringOr(timelineItem.description, fallback.description),
               iconKey: safeIconKey(timelineItem.iconKey, fallback.iconKey),
               iconImage: imageFromRecord(timelineItem.iconImage, fallback.iconImage),
@@ -733,12 +760,12 @@ export function parseAboutPageFormData(formData: FormData): AboutPageValidationR
     },
     stats: statsMode === 'fields' ? stats : stats.length ? stats : defaultAboutPageContent.stats,
     missionVision: {
-      visionTitle: stringValue(formData, 'visionTitle') || defaultAboutPageContent.missionVision.visionTitle,
+      visionTitle: stringValue(formData, 'visionTitle'),
       visionBody: stringValue(formData, 'visionBody'),
-      missionTitle: stringValue(formData, 'missionTitle') || defaultAboutPageContent.missionVision.missionTitle,
+      missionTitle: stringValue(formData, 'missionTitle'),
       missionBody: stringValue(formData, 'missionBody'),
-      valuesTitle: stringValue(formData, 'valuesTitle') || defaultAboutPageContent.missionVision.valuesTitle,
-      values: valuesMode === 'fields' ? values : values.length ? values : defaultAboutPageContent.missionVision.values,
+      valuesTitle: stringValue(formData, 'valuesTitle'),
+      values: valuesMode === 'fields' ? values : (stringValue(formData, 'values').trim() ? values : []),
     },
     philosophy: {
       title: stringValue(formData, 'philosophyTitle'),
@@ -756,7 +783,7 @@ export function parseAboutPageFormData(formData: FormData): AboutPageValidationR
       cards: trustCardsMode === 'fields' ? trustCards : trustCards.length ? trustCards : defaultAboutPageContent.trust.cards,
     },
     timeline: {
-      title: stringValue(formData, 'timelineTitle'),
+      title: stringValue(formData, 'timelineTitle') || defaultAboutPageContent.timeline.title,
       items: timelineItemsMode === 'fields' ? timelineItems : timelineItems.length ? timelineItems : defaultAboutPageContent.timeline.items,
     },
   };

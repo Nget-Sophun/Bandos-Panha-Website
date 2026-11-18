@@ -150,61 +150,69 @@ export function AwardAndCertificationDetail({ pageData }: AwardAndCertificationD
         </div>
       </section>
 
-      <section className="border-y border-outline-variant/30 bg-surface-container-low px-6 py-20 lg:px-24">
-        <div className="mx-auto max-w-5xl text-center">
-          <h2 className="font-headline text-3xl font-bold text-primary">{config.certificationsTitle}</h2>
-          <div className="mt-12 flex flex-wrap justify-center gap-10 md:gap-20">
-            {config.certifications.map((certification, index) => {
-              const Icon = certificationIcons[certification.iconKey] ?? Award;
-
-              return (
-                <article className="flex w-40 flex-col items-center gap-4" key={`${certification.title}-${index}`}>
-                  <div className="flex h-20 w-20 items-center justify-center rounded-full border border-outline-variant/20 bg-white text-primary shadow-md">
-                    {certification.iconImage ? (
-                      <img alt={certification.iconImage.alt} className="h-10 w-10 object-contain" referrerPolicy="no-referrer" src={certification.iconImage.url} />
-                    ) : (
-                      <Icon className="h-9 w-9" />
-                    )}
-                  </div>
-                  <h3 className="text-sm font-bold leading-5 text-on-surface">{certification.title}</h3>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-surface px-6 py-20 lg:px-24">
-        <div className="mx-auto max-w-4xl">
-          <h2 className="mb-14 text-center font-headline text-3xl font-bold text-primary md:text-4xl">
-            {config.milestonesTitle}
-          </h2>
-          <div className="relative pl-8 md:pl-0">
-            <div className="absolute bottom-0 left-3 top-0 w-px bg-outline-variant md:left-1/2 md:-translate-x-1/2" />
-            <div className="space-y-12">
-              {config.milestones.map((milestone, index) => {
-                const isEven = index % 2 === 0;
+      {config.certifications.length > 0 ? (
+        <section className="border-y border-outline-variant/30 bg-surface-container-low px-6 py-20 lg:px-24">
+          <div className="mx-auto max-w-5xl text-center">
+            <h2 className="font-headline text-3xl font-bold text-primary">{config.certificationsTitle}</h2>
+            <div className="mt-12 flex flex-wrap justify-center gap-10 md:gap-20">
+              {config.certifications.map((certification, index) => {
+                const Icon = certificationIcons[certification.iconKey] ?? Award;
 
                 return (
-                  <article
-                    className={`relative grid gap-3 md:grid-cols-2 md:gap-16 ${isEven ? '' : 'md:[&>div:first-child]:col-start-2'}`}
-                    key={`${milestone.year}-${milestone.title}-${index}`}
-                  >
-                    <div className={`${isEven ? 'md:text-right' : 'md:text-left'} ${isEven ? '' : 'md:row-start-1'}`}>
-                      <h3 className="font-headline text-lg font-bold text-on-surface">{milestone.title}</h3>
-                      <p className="mt-2 text-sm leading-6 text-on-surface-variant">{milestone.description}</p>
+                  <article className="flex w-40 flex-col items-center gap-4" key={`${certification.title}-${index}`}>
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full border border-outline-variant/20 bg-white text-primary shadow-md">
+                      {certification.iconImage ? (
+                        <img alt={certification.iconImage.alt} className="h-10 w-10 object-contain" referrerPolicy="no-referrer" src={certification.iconImage.url} />
+                      ) : (
+                        <Icon className="h-9 w-9" />
+                      )}
                     </div>
-                    <div className={`text-left ${isEven ? '' : 'md:col-start-1 md:row-start-1 md:text-right'}`}>
-                      <span className="font-headline text-2xl font-bold text-primary">{milestone.year}</span>
-                    </div>
-                    <span className="absolute -left-[1.35rem] top-1 h-3 w-3 rounded-full border-2 border-white bg-secondary shadow-sm md:left-1/2 md:-translate-x-1/2" />
+                    <h3 className="text-sm font-bold leading-5 text-on-surface">{certification.title}</h3>
                   </article>
                 );
               })}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
+
+      {config.milestones.length > 0 ? (
+        <section className="bg-surface px-6 py-20 lg:px-24">
+          <div className="mx-auto max-w-4xl">
+            <h2 className="mb-14 text-center font-headline text-3xl font-bold text-primary md:text-4xl">
+              {config.milestonesTitle}
+            </h2>
+            <div className="relative pl-8 md:pl-0">
+              <div className="absolute bottom-0 left-3 top-0 w-px bg-outline-variant md:left-1/2 md:-translate-x-1/2" />
+              <div className="space-y-12">
+                {config.milestones.map((milestone, index) => {
+                  const isEven = index % 2 === 0;
+
+                  return (
+                    <article
+                      className={`relative grid gap-3 md:grid-cols-2 md:gap-16 ${isEven ? '' : 'md:[&>div:first-child]:col-start-2'}`}
+                      key={`${milestone.year}-${milestone.title || index}`}
+                    >
+                      <div className={`${isEven ? 'md:text-right' : 'md:text-left'} ${isEven ? '' : 'md:row-start-1'}`}>
+                        {milestone.title ? (
+                          <h3 className="font-headline text-lg font-bold text-on-surface">{milestone.title}</h3>
+                        ) : null}
+                        {milestone.description ? (
+                          <p className="mt-2 text-sm leading-6 text-on-surface-variant">{milestone.description}</p>
+                        ) : null}
+                      </div>
+                      <div className={`text-left ${isEven ? '' : 'md:col-start-1 md:row-start-1 md:text-right'}`}>
+                        <span className="font-headline text-2xl font-bold text-primary">{milestone.year}</span>
+                      </div>
+                      <span className="absolute -left-[1.35rem] top-1 h-3 w-3 rounded-full border-2 border-white bg-secondary shadow-sm md:left-1/2 md:-translate-x-1/2" />
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="bg-surface-container-lowest px-6 py-20 lg:px-24">
         <div className="mx-auto max-w-7xl">

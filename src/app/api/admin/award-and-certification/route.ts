@@ -108,17 +108,24 @@ function parsePillars(formData: FormData, existingMediaIds: Set<string>): AwardC
   const count = Math.max(titles.length, descriptions.length, items.length, iconKeys.length, iconImageIds.length);
 
   return Array.from({ length: count }, (_, index) => {
+    const title = (titles[index] ?? '').trim();
+    const description = (descriptions[index] ?? '').trim();
+
+    if (!title && !description) {
+      return null;
+    }
+
     const fallback = fallbackAwardCertificationPageConfig.pillars[index] ?? fallbackAwardCertificationPageConfig.pillars[0];
     const iconImageId = iconImageIds[index] || null;
 
     return {
       iconKey: safePillarIconKey(iconKeys[index] ?? '', fallback.iconKey),
       iconImageId: iconImageId && existingMediaIds.has(iconImageId) ? iconImageId : null,
-      title: coalesce(titles[index] ?? '', fallback.title),
-      description: coalesce(descriptions[index] ?? '', fallback.description),
-      items: lineItems(items[index] ?? fallback.items.join('\n')),
+      title: title || fallback.title,
+      description: description || fallback.description,
+      items: lineItems(items[index] ?? ''),
     };
-  }).filter((pillar) => pillar.title && pillar.description);
+  }).filter((pillar): pillar is AwardCertificationPillar => Boolean(pillar && pillar.title && pillar.description));
 }
 
 function parseCertifications(formData: FormData, existingMediaIds: Set<string>): AwardCertificationCertification[] {
@@ -128,15 +135,20 @@ function parseCertifications(formData: FormData, existingMediaIds: Set<string>):
   const count = Math.max(titles.length, iconKeys.length, iconImageIds.length);
 
   return Array.from({ length: count }, (_, index) => {
+    const title = (titles[index] ?? '').trim();
+    if (!title) {
+      return null;
+    }
+
     const fallback = fallbackAwardCertificationPageConfig.certifications[index] ?? fallbackAwardCertificationPageConfig.certifications[0];
     const iconImageId = iconImageIds[index] || null;
 
     return {
       iconKey: safeCertificationIconKey(iconKeys[index] ?? '', fallback.iconKey),
       iconImageId: iconImageId && existingMediaIds.has(iconImageId) ? iconImageId : null,
-      title: coalesce(titles[index] ?? '', fallback.title),
+      title,
     };
-  }).filter((certification) => certification.title);
+  }).filter((certification): certification is AwardCertificationCertification => Boolean(certification));
 }
 
 function parseMilestones(formData: FormData): AwardCertificationMilestone[] {
@@ -147,14 +159,20 @@ function parseMilestones(formData: FormData): AwardCertificationMilestone[] {
   const count = Math.max(years.length, titles.length, descriptions.length);
 
   return Array.from({ length: count }, (_, index) => {
-    const fallback = fallbackAwardCertificationPageConfig.milestones[index] ?? fallbackAwardCertificationPageConfig.milestones[0];
+    const year = (years[index] ?? '').trim();
+    const title = (titles[index] ?? '').trim();
+    const description = (descriptions[index] ?? '').trim();
+
+    if (!year && !title && !description) {
+      return null;
+    }
 
     return {
-    year: coalesce(years[index] ?? '', fallback.year),
-    title: coalesce(titles[index] ?? '', fallback.title),
-    description: coalesce(descriptions[index] ?? '', fallback.description),
+      year,
+      title,
+      description,
     };
-  }).filter((milestone) => milestone.year && milestone.title);
+  }).filter((milestone): milestone is AwardCertificationMilestone => Boolean(milestone && (milestone.year || milestone.title)));
 }
 
 export async function POST(request: Request) {

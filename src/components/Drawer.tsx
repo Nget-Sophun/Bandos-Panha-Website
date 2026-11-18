@@ -81,7 +81,7 @@ export function Drawer({ isOpen, onClose, campuses }: DrawerProps) {
                   { label: 'About Bandos Panha', href: '/about/bandos-panha' },
                   { label: 'Government and Staff', href: '/about/government-and-staff' },
                   { label: 'Award & Certification', href: '/about/award-and-certification' },
-                  { label: 'Policies & Term Condition', href: '/about/policies-and-terms' },
+                 // { label: 'Policies & Term Condition', href: '/about/policies-and-terms' },
                 ]}
                 onClose={onClose}
               />
@@ -101,7 +101,7 @@ export function Drawer({ isOpen, onClose, campuses }: DrawerProps) {
               />
 
               <NavItem icon={<UserCheck />} label="Admission" href="/admission" active={pathname === '/admission'} onClick={onClose} />
-              <NavItem icon={<CreditCard />} label="Tuition Fee" href="/tuition-fee" active={pathname === '/tuition-fee'} onClick={onClose} />
+              {/* <NavItem icon={<CreditCard />} label="Tuition Fee" href="/tuition-fee" active={pathname === '/tuition-fee'} onClick={onClose} /> */}
               <NavItem icon={<Newspaper />} label="News & Events" href="/news-and-events" active={pathname === '/news-and-events'} onClick={onClose} />
               
               <NavGroup 

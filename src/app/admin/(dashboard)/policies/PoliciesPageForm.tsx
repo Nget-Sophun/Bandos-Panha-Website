@@ -79,7 +79,7 @@ function TextAreaField({
 }
 
 export function PoliciesPageForm({ canUpdate, config, error, media, saved }: PoliciesPageFormProps) {
-  const policyCategories = config.policyCategories?.length ? config.policyCategories : fallbackPoliciesPageConfig.policyCategories;
+  const policyCategories = Array.isArray(config.policyCategories) ? config.policyCategories : fallbackPoliciesPageConfig.policyCategories;
 
   return (
     <form action="/api/admin/policies/page-content" className="space-y-5" method="POST">

@@ -605,7 +605,7 @@ function parsePillars(value: unknown) {
     return fallbackAwardCertificationPageConfig.pillars;
   }
 
-  const parsed = value
+  return value
     .map((item, index) => {
       if (!item || typeof item !== 'object') {
         return null;
@@ -623,8 +623,6 @@ function parsePillars(value: unknown) {
       };
     })
     .filter((item): item is AwardCertificationPillar => Boolean(item?.title));
-
-  return parsed.length ? parsed : fallbackAwardCertificationPageConfig.pillars;
 }
 
 function parseCertifications(value: unknown) {
@@ -632,7 +630,7 @@ function parseCertifications(value: unknown) {
     return fallbackAwardCertificationPageConfig.certifications;
   }
 
-  const parsed = value
+  return value
     .map((item, index) => {
       if (!item || typeof item !== 'object') {
         return null;
@@ -644,12 +642,10 @@ function parseCertifications(value: unknown) {
       return {
         iconKey: safeCertificationIconKey(record.iconKey, fallback.iconKey),
         iconImageId: nullableStringValue(record, 'iconImageId'),
-        title: stringValue(record, 'title', fallback.title),
+        title: typeof record.title === 'string' ? record.title : fallback.title,
       };
     })
     .filter((item): item is AwardCertificationCertification => Boolean(item?.title));
-
-  return parsed.length ? parsed : fallbackAwardCertificationPageConfig.certifications;
 }
 
 function parseMilestones(value: unknown) {
@@ -657,7 +653,7 @@ function parseMilestones(value: unknown) {
     return fallbackAwardCertificationPageConfig.milestones;
   }
 
-  const parsed = value
+  return value
     .map((item, index) => {
       if (!item || typeof item !== 'object') {
         return null;
@@ -667,14 +663,12 @@ function parseMilestones(value: unknown) {
       const fallback = fallbackAwardCertificationPageConfig.milestones[index] ?? fallbackAwardCertificationPageConfig.milestones[0];
 
       return {
-        year: stringValue(record, 'year', fallback.year),
-        title: stringValue(record, 'title', fallback.title),
-        description: stringValue(record, 'description', fallback.description),
+        year: typeof record.year === 'string' ? record.year : fallback.year,
+        title: typeof record.title === 'string' ? record.title : fallback.title,
+        description: typeof record.description === 'string' ? record.description : fallback.description,
       };
     })
-    .filter((item): item is AwardCertificationMilestone => Boolean(item?.year && item.title));
-
-  return parsed.length ? parsed : fallbackAwardCertificationPageConfig.milestones;
+    .filter((item): item is AwardCertificationMilestone => Boolean(item && (item.year || item.title)));
 }
 
 function parseGalleryImageIds(value: unknown) {
@@ -700,14 +694,14 @@ function parsePolicyIntroBadges(value: unknown) {
       const fallback = fallbackPoliciesPageConfig.introBadges[index] ?? fallbackPoliciesPageConfig.introBadges[0];
 
       return {
-        iconKey: safePoliciesIconKey(record.iconKey, fallback.iconKey),
+        iconKey: safePoliciesIconKey(record.iconKey, fallback?.iconKey ?? 'shield'),
         iconImageId: nullableStringValue(record, 'iconImageId'),
-        label: stringValue(record, 'label', fallback.label),
+        label: stringValue(record, 'label', ''),
       };
     })
     .filter((item): item is PoliciesPageIntroBadge => Boolean(item?.label));
 
-  return parsed.length ? parsed : fallbackPoliciesPageConfig.introBadges;
+  return parsed;
 }
 
 function parsePolicyFaqs(value: unknown) {
@@ -716,22 +710,21 @@ function parsePolicyFaqs(value: unknown) {
   }
 
   const parsed = value
-    .map((item, index) => {
+    .map((item) => {
       if (!item || typeof item !== 'object') {
         return null;
       }
 
       const record = item as Record<string, unknown>;
-      const fallback = fallbackPoliciesPageConfig.faqs[index] ?? fallbackPoliciesPageConfig.faqs[0];
 
       return {
-        question: stringValue(record, 'question', fallback.question),
-        answer: stringValue(record, 'answer', fallback.answer),
+        question: stringValue(record, 'question', ''),
+        answer: stringValue(record, 'answer', ''),
       };
     })
-    .filter((item): item is PoliciesPageFaq => Boolean(item?.question && item.answer));
+    .filter((item): item is PoliciesPageFaq => Boolean(item?.question || item?.answer));
 
-  return parsed.length ? parsed : fallbackPoliciesPageConfig.faqs;
+  return parsed;
 }
 
 function parsePolicyCategories(value: unknown): PoliciesPageCategory[] {
@@ -740,40 +733,38 @@ function parsePolicyCategories(value: unknown): PoliciesPageCategory[] {
   }
 
   const parsed = value
-    .map((item, index) => {
+    .map((item) => {
       if (!item || typeof item !== 'object') {
         return null;
       }
 
       const record = item as Record<string, unknown>;
-      const fallback = fallbackPoliciesPageConfig.policyCategories[index] ?? fallbackPoliciesPageConfig.policyCategories[0];
       const subcategories = Array.isArray(record.subcategories)
         ? record.subcategories
-            .map((subcategory, subcategoryIndex) => {
+            .map((subcategory) => {
               if (!subcategory || typeof subcategory !== 'object') {
                 return null;
               }
 
               const subcategoryRecord = subcategory as Record<string, unknown>;
-              const subcategoryFallback = fallback.subcategories[subcategoryIndex] ?? fallback.subcategories[0];
 
               return {
-                title: stringValue(subcategoryRecord, 'title', subcategoryFallback?.title ?? ''),
-                description: stringValue(subcategoryRecord, 'description', subcategoryFallback?.description ?? ''),
+                title: stringValue(subcategoryRecord, 'title', ''),
+                description: stringValue(subcategoryRecord, 'description', ''),
                 documentMediaId: nullableStringValue(subcategoryRecord, 'documentMediaId'),
               };
             })
-            .filter((subcategory): subcategory is PoliciesPageSubcategory => Boolean(subcategory?.title && subcategory.description))
-        : fallback.subcategories;
+            .filter((subcategory): subcategory is PoliciesPageSubcategory => Boolean(subcategory?.title || subcategory?.description || subcategory?.documentMediaId))
+        : [];
 
       return {
-        title: stringValue(record, 'title', fallback.title),
+        title: stringValue(record, 'title', ''),
         subcategories,
       };
     })
-    .filter((item): item is PoliciesPageCategory => Boolean(item?.title && item.subcategories.length > 0));
+    .filter((item): item is PoliciesPageCategory => Boolean(item && (item.title || item.subcategories.length > 0)));
 
-  return parsed.length ? parsed : fallbackPoliciesPageConfig.policyCategories;
+  return parsed;
 }
 
 export function parsePoliciesPageConfig(value: unknown): PoliciesPageConfig {
@@ -1111,7 +1102,7 @@ async function getApprovedDocumentsByIds(ids: string[]) {
 
 export async function getPublishedPoliciesPageData(): Promise<PoliciesPageData> {
   const { config, hasSavedConfig } = await getPoliciesPageConfig();
-  const policyCategories = config.policyCategories?.length ? config.policyCategories : fallbackPoliciesPageConfig.policyCategories;
+  const policyCategories = Array.isArray(config.policyCategories) ? config.policyCategories : fallbackPoliciesPageConfig.policyCategories;
   const imageIds = [
     ...config.introBadges.map((badge) => badge.iconImageId),
     config.highlightIconImageId,

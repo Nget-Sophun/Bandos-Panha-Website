@@ -379,8 +379,8 @@ function TimelineEditor({ disabled, items: timelineItems, media }: { disabled: b
                 </select>
               </div>
               <div className="space-y-2">
-                <label className={labelClassName()} htmlFor={`timelineItemTitle-${item.key}`}>Title</label>
-                <input className={fieldClassName()} disabled={disabled} id={`timelineItemTitle-${item.key}`} name="timelineItemTitle" onChange={(event) => updateItem(index, { title: event.target.value })} value={item.title} />
+                <label className={labelClassName()} htmlFor={`timelineItemTitle-${item.key}`}>Title (Optional)</label>
+                <input className={fieldClassName()} disabled={disabled} id={`timelineItemTitle-${item.key}`} name="timelineItemTitle" onChange={(event) => updateItem(index, { title: event.target.value })} placeholder="Optional title" value={item.title} />
               </div>
               <div className="space-y-2 lg:col-span-4">
                 <label className={labelClassName()} htmlFor={`timelineItemDescription-${item.key}`}>Description</label>
@@ -465,11 +465,11 @@ export function AboutBandosPanhaForm({ content, media, canUpdate, error, saved }
           </div>
           <div className="space-y-2">
             <label className={labelClassName()} htmlFor="visionBody">Vision Body</label>
-            <textarea className={`${fieldClassName()} min-h-28`} defaultValue={content.missionVision.visionBody} id="visionBody" name="visionBody" required />
+            <textarea className={`${fieldClassName()} min-h-28`} defaultValue={content.missionVision.visionBody} id="visionBody" name="visionBody" />
           </div>
           <div className="space-y-2">
             <label className={labelClassName()} htmlFor="missionBody">Mission Body</label>
-            <textarea className={`${fieldClassName()} min-h-28`} defaultValue={content.missionVision.missionBody} id="missionBody" name="missionBody" required />
+            <textarea className={`${fieldClassName()} min-h-28`} defaultValue={content.missionVision.missionBody} id="missionBody" name="missionBody" />
           </div>
           <div className="space-y-2 lg:col-span-2">
             <label className={labelClassName()} htmlFor="valuesTitle">Values Title</label>
@@ -544,8 +544,8 @@ export function AboutBandosPanhaForm({ content, media, canUpdate, error, saved }
           </div>
           <TrustCardsEditor cards={content.trust.cards} disabled={disabled} media={media} />
           <div className="space-y-2">
-            <label className={labelClassName()} htmlFor="timelineTitle">Timeline Title</label>
-            <input className={fieldClassName()} defaultValue={content.timeline.title} id="timelineTitle" name="timelineTitle" required />
+            <label className={labelClassName()} htmlFor="timelineTitle">Timeline Section Title</label>
+            <input className={fieldClassName()} defaultValue={content.timeline.title} id="timelineTitle" name="timelineTitle" placeholder="e.g. Our Journey of Growth" />
           </div>
           <TimelineEditor disabled={disabled} items={content.timeline.items} media={media} />
         </div>

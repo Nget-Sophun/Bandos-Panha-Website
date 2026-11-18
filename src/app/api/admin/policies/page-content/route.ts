@@ -100,13 +100,12 @@ function parseIntroBadges(formData: FormData, existingMediaIds: Set<string>): Po
   const count = Math.max(labels.length, iconKeys.length, iconImageIds.length);
 
   return Array.from({ length: count }, (_, index) => {
-    const fallback = fallbackPoliciesPageConfig.introBadges[index] ?? fallbackPoliciesPageConfig.introBadges[0];
     const iconImageId = iconImageIds[index] || null;
 
     return {
-      iconKey: safeIconKey(iconKeys[index] ?? '', fallback.iconKey),
+      iconKey: safeIconKey(iconKeys[index] ?? '', 'shield'),
       iconImageId: iconImageId && existingMediaIds.has(iconImageId) ? iconImageId : null,
-      label: coalesce(labels[index] ?? '', fallback.label),
+      label: labels[index] ?? '',
     };
   }).filter((badge) => badge.label);
 }
@@ -117,13 +116,11 @@ function parseFaqs(formData: FormData): PoliciesPageFaq[] {
   const count = Math.max(questions.length, answers.length);
 
   return Array.from({ length: count }, (_, index) => {
-    const fallback = fallbackPoliciesPageConfig.faqs[index] ?? fallbackPoliciesPageConfig.faqs[0];
-
     return {
-      question: coalesce(questions[index] ?? '', fallback.question),
-      answer: coalesce(answers[index] ?? '', fallback.answer),
+      question: questions[index] ?? '',
+      answer: answers[index] ?? '',
     };
-  }).filter((faq) => faq.question && faq.answer);
+  }).filter((faq) => faq.question || faq.answer);
 }
 
 function parsePolicyCategories(formData: FormData, existingMediaIds: Set<string>): PoliciesPageCategory[] {
@@ -167,28 +164,7 @@ function parsePolicyCategories(formData: FormData, existingMediaIds: Set<string>
     });
   }
 
-  const parsed = categories
-    .map((category, index) => {
-      const fallback = fallbackPoliciesPageConfig.policyCategories[index] ?? fallbackPoliciesPageConfig.policyCategories[0];
-
-      return {
-        title: coalesce(category.title, fallback.title),
-        subcategories: category.subcategories
-          .map((subcategory, subcategoryIndex) => {
-            const subcategoryFallback = fallback.subcategories[subcategoryIndex] ?? fallback.subcategories[0];
-
-            return {
-              title: coalesce(subcategory.title, subcategoryFallback?.title ?? ''),
-              description: coalesce(subcategory.description, subcategoryFallback?.description ?? ''),
-              documentMediaId: subcategory.documentMediaId,
-            };
-          })
-          .filter((subcategory) => subcategory.title && subcategory.description),
-      };
-    })
-    .filter((category) => category.title && category.subcategories.length > 0);
-
-  return parsed.length > 0 ? parsed : fallbackPoliciesPageConfig.policyCategories;
+  return categories.filter((category) => category.title || category.subcategories.length > 0);
 }
 
 export async function POST(request: Request) {
@@ -222,45 +198,45 @@ export async function POST(request: Request) {
   ]);
 
   const config: PoliciesPageConfig = {
-    heroEyebrow: coalesce(stringValue(formData, 'heroEyebrow'), fallbackPoliciesPageConfig.heroEyebrow),
-    heroTitle: coalesce(stringValue(formData, 'heroTitle'), fallbackPoliciesPageConfig.heroTitle),
-    heroDescription: coalesce(stringValue(formData, 'heroDescription'), fallbackPoliciesPageConfig.heroDescription),
-    introTitle: coalesce(stringValue(formData, 'introTitle'), fallbackPoliciesPageConfig.introTitle),
-    introDescription: coalesce(stringValue(formData, 'introDescription'), fallbackPoliciesPageConfig.introDescription),
+    heroEyebrow: stringValue(formData, 'heroEyebrow'),
+    heroTitle: stringValue(formData, 'heroTitle') || fallbackPoliciesPageConfig.heroTitle,
+    heroDescription: stringValue(formData, 'heroDescription'),
+    introTitle: stringValue(formData, 'introTitle'),
+    introDescription: stringValue(formData, 'introDescription'),
     introBadges: parseIntroBadges(formData, existingMediaIds),
-    highlightTitle: coalesce(stringValue(formData, 'highlightTitle'), fallbackPoliciesPageConfig.highlightTitle),
-    highlightDescription: coalesce(stringValue(formData, 'highlightDescription'), fallbackPoliciesPageConfig.highlightDescription),
+    highlightTitle: stringValue(formData, 'highlightTitle'),
+    highlightDescription: stringValue(formData, 'highlightDescription'),
     highlightIconKey: safeIconKey(stringValue(formData, 'highlightIconKey'), fallbackPoliciesPageConfig.highlightIconKey),
     highlightIconImageId: highlightIconImageId && existingMediaIds.has(highlightIconImageId) ? highlightIconImageId : null,
     highlightImageId: highlightImageId && existingMediaIds.has(highlightImageId) ? highlightImageId : null,
-    secondaryHighlightTitle: coalesce(stringValue(formData, 'secondaryHighlightTitle'), fallbackPoliciesPageConfig.secondaryHighlightTitle),
-    secondaryHighlightDescription: coalesce(stringValue(formData, 'secondaryHighlightDescription'), fallbackPoliciesPageConfig.secondaryHighlightDescription),
+    secondaryHighlightTitle: stringValue(formData, 'secondaryHighlightTitle'),
+    secondaryHighlightDescription: stringValue(formData, 'secondaryHighlightDescription'),
     secondaryHighlightIconKey: safeIconKey(stringValue(formData, 'secondaryHighlightIconKey'), fallbackPoliciesPageConfig.secondaryHighlightIconKey),
     secondaryHighlightIconImageId: secondaryHighlightIconImageId && existingMediaIds.has(secondaryHighlightIconImageId) ? secondaryHighlightIconImageId : null,
-    generalSectionTitle: coalesce(stringValue(formData, 'generalSectionTitle'), fallbackPoliciesPageConfig.generalSectionTitle),
-    academicSectionTitle: coalesce(stringValue(formData, 'academicSectionTitle'), fallbackPoliciesPageConfig.academicSectionTitle),
-    conductSectionTitle: coalesce(stringValue(formData, 'conductSectionTitle'), fallbackPoliciesPageConfig.conductSectionTitle),
-    privacySectionTitle: coalesce(stringValue(formData, 'privacySectionTitle'), fallbackPoliciesPageConfig.privacySectionTitle),
+    generalSectionTitle: stringValue(formData, 'generalSectionTitle'),
+    academicSectionTitle: stringValue(formData, 'academicSectionTitle'),
+    conductSectionTitle: stringValue(formData, 'conductSectionTitle'),
+    privacySectionTitle: stringValue(formData, 'privacySectionTitle'),
     generalPolicyIds,
     academicPolicyIds,
     conductPolicyIds,
     privacyPolicyIds,
     policyCategories: parsePolicyCategories(formData, existingMediaIds),
     documentPolicyIds,
-    documentsTitle: coalesce(stringValue(formData, 'documentsTitle'), fallbackPoliciesPageConfig.documentsTitle),
-    documentsDescription: coalesce(stringValue(formData, 'documentsDescription'), fallbackPoliciesPageConfig.documentsDescription),
-    faqTitle: coalesce(stringValue(formData, 'faqTitle'), fallbackPoliciesPageConfig.faqTitle),
+    documentsTitle: stringValue(formData, 'documentsTitle'),
+    documentsDescription: stringValue(formData, 'documentsDescription'),
+    faqTitle: stringValue(formData, 'faqTitle'),
     faqs: parseFaqs(formData),
-    ctaTitle: coalesce(stringValue(formData, 'ctaTitle'), fallbackPoliciesPageConfig.ctaTitle),
-    ctaDescription: coalesce(stringValue(formData, 'ctaDescription'), fallbackPoliciesPageConfig.ctaDescription),
-    emailLabel: coalesce(stringValue(formData, 'emailLabel'), fallbackPoliciesPageConfig.emailLabel),
-    contactEmail: coalesce(stringValue(formData, 'contactEmail'), fallbackPoliciesPageConfig.contactEmail),
-    phoneLabel: coalesce(stringValue(formData, 'phoneLabel'), fallbackPoliciesPageConfig.phoneLabel),
-    contactPhone: coalesce(stringValue(formData, 'contactPhone'), fallbackPoliciesPageConfig.contactPhone),
+    ctaTitle: stringValue(formData, 'ctaTitle') || fallbackPoliciesPageConfig.ctaTitle,
+    ctaDescription: stringValue(formData, 'ctaDescription'),
+    emailLabel: stringValue(formData, 'emailLabel'),
+    contactEmail: stringValue(formData, 'contactEmail'),
+    phoneLabel: stringValue(formData, 'phoneLabel'),
+    contactPhone: stringValue(formData, 'contactPhone'),
   };
 
-  if (!config.heroTitle || !config.introTitle || !config.ctaTitle) {
-    return redirectWithError(request, 'Hero title, intro title, and CTA title are required.');
+  if (!config.heroTitle) {
+    return redirectWithError(request, 'Hero title is required.');
   }
 
   await prisma.siteSetting.upsert({

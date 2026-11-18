@@ -67,6 +67,11 @@ function curriculumOverlayClassName(overlay: AboutPageContent['curriculum']['pat
 
 export function AboutBandosPanha({ content }: AboutBandosPanhaProps) {
   const curriculumPaths = content.curriculum.paths.slice(0, 3);
+  const hasVision = Boolean(content.missionVision.visionTitle || content.missionVision.visionBody);
+  const hasMission = Boolean(content.missionVision.missionTitle || content.missionVision.missionBody);
+  const visibleValues = content.missionVision.values.filter((v) => Boolean(v.title || v.description));
+  const hasValues = Boolean(content.missionVision.valuesTitle || visibleValues.length > 0);
+  const visibleCardsCount = (hasVision ? 1 : 0) + (hasMission ? 1 : 0) + (hasValues ? 1 : 0);
 
   return (
     <main className="w-full">
@@ -154,52 +159,82 @@ export function AboutBandosPanha({ content }: AboutBandosPanhaProps) {
         </div>
       </section>
 
-      <section className="py-16 sm:py-24 lg:py-32 px-5 sm:px-8">
-        <div className="max-w-screen-2xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
-            <div className="group p-8 sm:p-12 lg:p-16 bg-white rounded-[32px] sm:rounded-[48px] shadow-2xl hover:bg-primary transition-all duration-700 border border-outline-variant/10">
-              <div className="bg-primary/10 w-20 h-20 rounded-3xl flex items-center justify-center mb-8 sm:mb-10 group-hover:bg-white/20 transition-colors">
-                <Eye className="w-10 h-10 text-primary group-hover:text-white" />
-              </div>
-              <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-8 group-hover:text-white transition-colors italic">
-                {content.missionVision.visionTitle}
-              </h3>
-              <p className="text-xl text-on-surface-variant leading-relaxed group-hover:text-white/80 transition-colors">
-                {content.missionVision.visionBody}
-              </p>
-            </div>
-            <div className="group p-8 sm:p-12 lg:p-16 bg-white rounded-[32px] sm:rounded-[48px] shadow-2xl hover:bg-secondary transition-all duration-700 border border-outline-variant/10">
-              <div className="bg-secondary/10 w-20 h-20 rounded-3xl flex items-center justify-center mb-8 sm:mb-10 group-hover:bg-white/20 transition-colors">
-                <Rocket className="w-10 h-10 text-secondary group-hover:text-white" />
-              </div>
-              <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-8 group-hover:text-white transition-colors italic">
-                {content.missionVision.missionTitle}
-              </h3>
-              <p className="text-xl text-on-surface-variant leading-relaxed group-hover:text-white/80 transition-colors">
-                {content.missionVision.missionBody}
-              </p>
-            </div>
-            <div className="p-8 sm:p-12 lg:p-16 bg-surface-container-high rounded-[32px] sm:rounded-[48px] shadow-xl border border-outline-variant/10">
-              <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-10 sm:mb-12 italic text-primary">
-                {content.missionVision.valuesTitle}
-              </h3>
-              <ul className="space-y-10">
-                {content.missionVision.values.map((value) => (
-                  <li className="flex gap-6" key={value.title}>
-                    <div className="text-primary shrink-0 mt-1">
-                      <Icon className="w-6 h-6" iconImage={value.iconImage} iconKey={value.iconKey} />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xl text-primary mb-2">{value.title}</h4>
-                      <p className="text-on-surface-variant leading-relaxed">{value.description}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+      {visibleCardsCount > 0 ? (
+        <section className="py-16 sm:py-24 lg:py-32 px-5 sm:px-8">
+          <div className="max-w-screen-2xl mx-auto">
+            <div
+              className={`grid gap-6 lg:gap-10 ${
+                visibleCardsCount === 3
+                  ? 'grid-cols-1 lg:grid-cols-3'
+                  : visibleCardsCount === 2
+                  ? 'grid-cols-1 md:grid-cols-2 max-w-5xl mx-auto'
+                  : 'grid-cols-1 max-w-2xl mx-auto'
+              }`}
+            >
+              {hasVision ? (
+                <div className="group p-8 sm:p-12 lg:p-16 bg-white rounded-[32px] sm:rounded-[48px] shadow-2xl hover:bg-primary transition-all duration-700 border border-outline-variant/10">
+                  <div className="bg-primary/10 w-20 h-20 rounded-3xl flex items-center justify-center mb-8 sm:mb-10 group-hover:bg-white/20 transition-colors">
+                    <Eye className="w-10 h-10 text-primary group-hover:text-white" />
+                  </div>
+                  {content.missionVision.visionTitle ? (
+                    <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-8 group-hover:text-white transition-colors italic">
+                      {content.missionVision.visionTitle}
+                    </h3>
+                  ) : null}
+                  {content.missionVision.visionBody ? (
+                    <p className="text-xl text-on-surface-variant leading-relaxed group-hover:text-white/80 transition-colors">
+                      {content.missionVision.visionBody}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {hasMission ? (
+                <div className="group p-8 sm:p-12 lg:p-16 bg-white rounded-[32px] sm:rounded-[48px] shadow-2xl hover:bg-secondary transition-all duration-700 border border-outline-variant/10">
+                  <div className="bg-secondary/10 w-20 h-20 rounded-3xl flex items-center justify-center mb-8 sm:mb-10 group-hover:bg-white/20 transition-colors">
+                    <Rocket className="w-10 h-10 text-secondary group-hover:text-white" />
+                  </div>
+                  {content.missionVision.missionTitle ? (
+                    <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-8 group-hover:text-white transition-colors italic">
+                      {content.missionVision.missionTitle}
+                    </h3>
+                  ) : null}
+                  {content.missionVision.missionBody ? (
+                    <p className="text-xl text-on-surface-variant leading-relaxed group-hover:text-white/80 transition-colors">
+                      {content.missionVision.missionBody}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {hasValues ? (
+                <div className="p-8 sm:p-12 lg:p-16 bg-surface-container-high rounded-[32px] sm:rounded-[48px] shadow-xl border border-outline-variant/10">
+                  {content.missionVision.valuesTitle ? (
+                    <h3 className="text-3xl sm:text-4xl font-headline font-bold mb-10 sm:mb-12 italic text-primary">
+                      {content.missionVision.valuesTitle}
+                    </h3>
+                  ) : null}
+                  {visibleValues.length > 0 ? (
+                    <ul className="space-y-10">
+                      {visibleValues.map((value, index) => (
+                        <li className="flex gap-6" key={`${value.title}-${index}`}>
+                          <div className="text-primary shrink-0 mt-1">
+                            <Icon className="w-6 h-6" iconImage={value.iconImage} iconKey={value.iconKey} />
+                          </div>
+                          <div>
+                            {value.title ? <h4 className="font-bold text-xl text-primary mb-2">{value.title}</h4> : null}
+                            {value.description ? <p className="text-on-surface-variant leading-relaxed">{value.description}</p> : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className="py-16 sm:py-24 lg:py-32 bg-primary text-white px-5 sm:px-8 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-1/3 h-full bg-white/5 -skew-x-12 translate-x-1/2"></div>
@@ -316,7 +351,7 @@ export function AboutBandosPanha({ content }: AboutBandosPanhaProps) {
                 <motion.div
                   className="relative flex flex-col md:flex-row items-center"
                   initial={{ opacity: 0, x: index % 2 === 0 ? -50 : 50 }}
-                  key={`${item.year}-${item.title}`}
+                  key={`${item.year}-${item.title || index}`}
                   transition={{ duration: 0.8, delay: index * 0.2 }}
                   animate={{ opacity: 1, x: 0 }}
                 >
@@ -330,7 +365,9 @@ export function AboutBandosPanha({ content }: AboutBandosPanhaProps) {
                       <span className="text-4xl font-headline font-black text-primary italic opacity-20 block mb-2 group-hover:opacity-40 transition-opacity">
                         {item.year}
                       </span>
-                      <h4 className="text-2xl font-headline font-bold text-primary mb-4 italic">{item.title}</h4>
+                      {item.title?.trim() ? (
+                        <h4 className="text-2xl font-headline font-bold text-primary mb-4 italic">{item.title}</h4>
+                      ) : null}
                       <p className="text-on-surface-variant text-lg leading-relaxed">{item.description}</p>
                     </div>
                   </div>
