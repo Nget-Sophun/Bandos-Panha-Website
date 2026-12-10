@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack --port 3000",
+    "postinstall": "prisma generate",
     "build": "npm run db:generate && next build --turbopack",
     "start": "next start --port 3000",
     "clean": "powershell -NoProfile -Command \"Remove-Item -Recurse -Force dist,.next -ErrorAction SilentlyContinue\"",

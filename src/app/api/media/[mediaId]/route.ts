@@ -51,6 +51,21 @@ export async function GET(_request: Request, { params }: MediaRouteProps) {
     return NextResponse.redirect(media.url);
   }
 
+  if (
+    media.storageProvider === 'cloudinary' &&
+    media.status === MediaStatus.APPROVED &&
+    media.sourceUrl &&
+    media.sourceUrl.startsWith('https://res.cloudinary.com/') &&
+    media.mimeType.startsWith('image/')
+  ) {
+    return NextResponse.redirect(media.sourceUrl, {
+      status: 307,
+      headers: {
+        'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+      },
+    });
+  }
+
   if (!media.storageKey) {
     return NextResponse.json({ error: 'Media file is unavailable' }, { status: 404 });
   }

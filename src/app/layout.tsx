@@ -10,10 +10,13 @@ import './globals.css';
 const socialImageAlt = 'Bandos Panha International School crest with editorial green and gold social preview';
 
 function resolveSiteUrl() {
-  const configuredUrl =
+  const configuredUrl = (
     process.env.NEXT_PUBLIC_SITE_URL ??
     process.env.SITE_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000');
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  )
+    .trim()
+    .replace(/\/+$/, '');
 
   return new URL(configuredUrl.startsWith('http') ? configuredUrl : `https://${configuredUrl}`);
 }
