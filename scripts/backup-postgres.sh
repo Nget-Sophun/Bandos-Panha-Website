@@ -13,8 +13,10 @@ if [ -f "$ENV_FILE" ]; then
   set +a
 fi
 
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "DATABASE_URL is required. Set it in $ENV_FILE or export it before running." >&2
+TARGET_DATABASE_URL="${DIRECT_DATABASE_URL:-${DATABASE_URL:-}}"
+
+if [ -z "$TARGET_DATABASE_URL" ]; then
+  echo "DIRECT_DATABASE_URL or DATABASE_URL is required. Set it in $ENV_FILE or export it before running." >&2
   exit 1
 fi
 
@@ -28,7 +30,7 @@ pg_dump \
   --format=custom \
   --no-owner \
   --no-privileges \
-  --dbname="$DATABASE_URL" \
+  --dbname="$TARGET_DATABASE_URL" \
   --file="$backup_file"
 
 chmod 600 "$backup_file"

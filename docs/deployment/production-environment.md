@@ -62,19 +62,17 @@ PORT="3000"
 NEXT_TELEMETRY_DISABLED="1"
 NEXT_PUBLIC_SITE_URL="https://your-domain.example"
 
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/bandos_panha_school?schema=public"
+DATABASE_URL="postgresql://USER:PASSWORD@EP_HOST-pooler.REGION.aws.neon.tech/DB_NAME?sslmode=require&channel_binding=require"
+DIRECT_DATABASE_URL="postgresql://USER:PASSWORD@EP_HOST.REGION.aws.neon.tech/DB_NAME?sslmode=require&channel_binding=require"
 
 AUTH_SECRET="generate-a-long-random-secret"
 ADMIN_SESSION_TTL_HOURS="8"
 
-UPLOAD_STORAGE="spaces"
+UPLOAD_STORAGE="cloudinary"
 LOCAL_UPLOAD_DIR=".media/uploads"
 
-SPACES_ENDPOINT="https://sgp1.digitaloceanspaces.com"
-SPACES_BUCKET="your-bucket"
-SPACES_REGION="us-east-1"
-SPACES_ACCESS_KEY_ID="your-access-key"
-SPACES_SECRET_ACCESS_KEY="your-secret-key"
+CLOUDINARY_URL="cloudinary://API_KEY:API_SECRET@CLOUD_NAME"
+CLOUDINARY_FOLDER=""
 ```
 
 Generate `AUTH_SECRET` on the droplet:
@@ -97,13 +95,13 @@ The seed script creates or updates the first admin when both `ADMIN_DEFAULT_EMAI
 
 ## Database Choice
 
-Preferred launch setup: DigitalOcean Managed PostgreSQL.
+Preferred launch setup: Neon PostgreSQL (with pooled `DATABASE_URL` and direct `DIRECT_DATABASE_URL` for Prisma migrations and backups).
 
 Use local PostgreSQL only when budget or simplicity requires it. If local PostgreSQL is used, keep it bound to localhost, use a dedicated database user, and include database dumps in off-droplet backups.
 
 ## Media Storage Choice
 
-Preferred launch setup: DigitalOcean Spaces with `UPLOAD_STORAGE="spaces"`.
+Preferred launch setup: Cloudinary with `UPLOAD_STORAGE="cloudinary"` and `CLOUDINARY_URL`.
 
 Local uploads are supported with `UPLOAD_STORAGE="local"`, but the upload directory must be backed up and must not be deleted during deployments. Use the app-level media API rather than exposing the upload directory directly through Nginx.
 

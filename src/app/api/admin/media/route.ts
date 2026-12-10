@@ -122,6 +122,7 @@ export async function POST(request: Request) {
       storageProvider: stored.storageProvider,
       storageKey: stored.storageKey,
       url: `/api/media/${id}`,
+      sourceUrl: stored.sourceUrl ?? null,
       altText: stringValue(formData, 'altText') || null,
       caption: stringValue(formData, 'caption') || null,
       credit: stringValue(formData, 'credit') || null,

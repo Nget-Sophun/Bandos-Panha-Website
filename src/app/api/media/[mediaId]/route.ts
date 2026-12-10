@@ -37,6 +37,7 @@ export async function GET(_request: Request, { params }: MediaRouteProps) {
         storageProvider: true,
         storageKey: true,
         url: true,
+        sourceUrl: true,
       },
     }),
     getCurrentAdminUser(),
@@ -58,6 +59,8 @@ export async function GET(_request: Request, { params }: MediaRouteProps) {
     const object = await readMediaObject({
       storageProvider: media.storageProvider,
       storageKey: media.storageKey,
+      mimeType: media.mimeType,
+      sourceUrl: media.sourceUrl,
     });
 
     return new NextResponse(object.body, {

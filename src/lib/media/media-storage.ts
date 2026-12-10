@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 export const allowedMediaTypes = {
   'image/jpeg': { extension: 'jpg', maxBytes: 8 * 1024 * 1024, kind: 'image' },
@@ -13,11 +13,12 @@ export const allowedMediaTypes = {
 } as const;
 
 export type AllowedMediaType = keyof typeof allowedMediaTypes;
-export type MediaStorageProvider = 'local' | 'spaces';
+export type MediaStorageProvider = 'local' | 'cloudinary';
 
 export type StoredMediaObject = {
   storageProvider: MediaStorageProvider;
   storageKey: string;
+  sourceUrl?: string | null;
 };
 
 export type ServedMediaObject = {
@@ -26,7 +27,7 @@ export type ServedMediaObject = {
 };
 
 function normalizeUploadStorage(value: string | undefined): MediaStorageProvider {
-  return value === 'spaces' ? 'spaces' : 'local';
+  return value?.trim().toLowerCase() === 'cloudinary' ? 'cloudinary' : 'local';
 }
 
 export function getUploadStorageProvider(): MediaStorageProvider {
@@ -208,7 +209,7 @@ export function buildMediaStorageKey(mimeType: AllowedMediaType) {
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, '0');
   const extension = allowedMediaTypes[mimeType].extension;
-  const prefix = normalizeStoragePrefix(process.env.SPACES_KEY_PREFIX || process.env.UPLOAD_STORAGE_PREFIX);
+  const prefix = normalizeStoragePrefix(process.env.CLOUDINARY_FOLDER || process.env.UPLOAD_STORAGE_PREFIX);
   const key = `media/${year}/${month}/${randomUUID()}.${extension}`;
 
   return prefix ? `${prefix}/${key}` : key;
@@ -229,42 +230,132 @@ function resolveLocalUploadPath(storageKey: string) {
   return resolved;
 }
 
-function getSpacesClient() {
-  const endpoint = process.env.SPACES_ENDPOINT;
-  const accessKeyId = process.env.SPACES_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.SPACES_SECRET_ACCESS_KEY;
+type CloudinaryResourceType = 'image' | 'raw';
 
-  if (!endpoint || !accessKeyId || !secretAccessKey) {
-    throw new Error('SPACES_ENDPOINT, SPACES_ACCESS_KEY_ID, and SPACES_SECRET_ACCESS_KEY are required when UPLOAD_STORAGE=spaces.');
+function getCloudinaryCredentials() {
+  const rawUrl = process.env.CLOUDINARY_URL?.trim();
+
+  if (rawUrl) {
+    let parsed: URL;
+
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new Error('CLOUDINARY_URL must use the format cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>.');
+    }
+
+    const cloudName = parsed.hostname.trim();
+    const apiKey = decodeURIComponent(parsed.username).trim();
+    const apiSecret = decodeURIComponent(parsed.password).trim();
+
+    if (parsed.protocol !== 'cloudinary:' || !cloudName || !apiKey || !apiSecret) {
+      throw new Error('CLOUDINARY_URL must use the format cloudinary://<API_KEY>:<API_SECRET>@<CLOUD_NAME>.');
+    }
+
+    return { cloudName, apiKey, apiSecret };
   }
 
-  return new S3Client({
-    endpoint,
-    region: process.env.SPACES_REGION || 'us-east-1',
-    credentials: {
-      accessKeyId,
-      secretAccessKey,
-    },
-    forcePathStyle: false,
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error(
+      'CLOUDINARY_URL (or CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET) is required when UPLOAD_STORAGE=cloudinary.',
+    );
+  }
+
+  return { cloudName, apiKey, apiSecret };
+}
+
+function getCloudinaryClient() {
+  const { cloudName, apiKey, apiSecret } = getCloudinaryCredentials();
+
+  cloudinary.config({
+    cloud_name: cloudName,
+    api_key: apiKey,
+    api_secret: apiSecret,
+    secure: true,
+  });
+
+  return cloudinary;
+}
+
+function getCloudinaryResourceType(mimeType?: string | null, storageKey?: string | null): CloudinaryResourceType {
+  if (mimeType === 'application/pdf') {
+    return 'raw';
+  }
+
+  if (!mimeType && storageKey?.toLowerCase().endsWith('.pdf')) {
+    return 'raw';
+  }
+
+  return 'image';
+}
+
+function toCloudinaryPublicId(storageKey: string, resourceType: CloudinaryResourceType) {
+  const normalized = storageKey.trim().replaceAll('\\', '/').replace(/^\/+|\/+$/g, '');
+
+  if (resourceType === 'raw') {
+    return normalized;
+  }
+
+  return normalized.replace(/\.[^/.]+$/, '');
+}
+
+function extensionForMimeType(mimeType?: string | null, storageKey?: string | null) {
+  if (mimeType && isAllowedMediaType(mimeType)) {
+    return allowedMediaTypes[mimeType].extension;
+  }
+
+  const ext = storageKey ? path.extname(storageKey).slice(1).toLowerCase() : '';
+  return ext || '';
+}
+
+function uploadBufferToCloudinary(input: {
+  buffer: Uint8Array;
+  publicId: string;
+  resourceType: CloudinaryResourceType;
+}) {
+  const client = getCloudinaryClient();
+
+  return new Promise<UploadApiResponse>((resolve, reject) => {
+    const uploadStream = client.uploader.upload_stream(
+      {
+        public_id: input.publicId,
+        resource_type: input.resourceType,
+        overwrite: true,
+        unique_filename: false,
+        use_filename: false,
+      },
+      (error, result) => {
+        if (error || !result) {
+          reject(error ?? new Error('Cloudinary upload failed without a response.'));
+          return;
+        }
+
+        resolve(result);
+      },
+    );
+
+    uploadStream.end(Buffer.from(input.buffer));
   });
 }
 
-function getSpacesBucket() {
-  const bucket = process.env.SPACES_BUCKET;
+async function fetchCloudinaryBytes(url: string) {
+  const response = await fetch(url, { cache: 'no-store' });
 
-  if (!bucket) {
-    throw new Error('SPACES_BUCKET is required when UPLOAD_STORAGE=spaces.');
+  if (!response.ok) {
+    return null;
   }
 
-  return bucket;
-}
+  const arrayBuffer = await response.arrayBuffer();
+  const body = new Uint8Array(arrayBuffer);
 
-async function streamToUint8Array(body: unknown) {
-  if (!body || typeof (body as { transformToByteArray?: unknown }).transformToByteArray !== 'function') {
-    throw new Error('Unable to read media object body.');
-  }
-
-  return (body as { transformToByteArray: () => Promise<Uint8Array> }).transformToByteArray();
+  return {
+    body,
+    contentLength: body.byteLength,
+  };
 }
 
 export async function storeMediaObject(input: {
@@ -274,19 +365,19 @@ export async function storeMediaObject(input: {
 }): Promise<StoredMediaObject> {
   const storageProvider = getUploadStorageProvider();
 
-  if (storageProvider === 'spaces') {
-    await getSpacesClient().send(
-      new PutObjectCommand({
-        Bucket: getSpacesBucket(),
-        Key: input.storageKey,
-        Body: input.buffer,
-        ContentType: input.contentType,
-      }),
-    );
+  if (storageProvider === 'cloudinary') {
+    const resourceType = getCloudinaryResourceType(input.contentType, input.storageKey);
+    const publicId = toCloudinaryPublicId(input.storageKey, resourceType);
+    const uploaded = await uploadBufferToCloudinary({
+      buffer: input.buffer,
+      publicId,
+      resourceType,
+    });
 
     return {
       storageProvider,
-      storageKey: input.storageKey,
+      storageKey: uploaded.public_id,
+      sourceUrl: uploaded.secure_url,
     };
   }
 
@@ -297,26 +388,50 @@ export async function storeMediaObject(input: {
   return {
     storageProvider,
     storageKey: input.storageKey,
+    sourceUrl: null,
   };
 }
 
 export async function readMediaObject(input: {
   storageProvider: string;
   storageKey: string;
+  mimeType?: string | null;
+  sourceUrl?: string | null;
 }): Promise<ServedMediaObject> {
-  if (input.storageProvider === 'spaces') {
-    const response = await getSpacesClient().send(
-      new GetObjectCommand({
-        Bucket: getSpacesBucket(),
-        Key: input.storageKey,
+  if (input.storageProvider === 'cloudinary') {
+    const client = getCloudinaryClient();
+    const resourceType = getCloudinaryResourceType(input.mimeType, input.storageKey);
+    const candidateUrls: string[] = [];
+
+    if (input.sourceUrl && input.sourceUrl.startsWith('https://res.cloudinary.com/')) {
+      candidateUrls.push(input.sourceUrl);
+    }
+
+    candidateUrls.push(
+      client.url(input.storageKey, {
+        resource_type: resourceType,
+        secure: true,
       }),
     );
-    const body = await streamToUint8Array(response.Body);
 
-    return {
-      body,
-      contentLength: response.ContentLength ?? body.byteLength,
-    };
+    const format = resourceType === 'raw' ? '' : extensionForMimeType(input.mimeType, input.storageKey);
+    candidateUrls.push(
+      client.utils.private_download_url(input.storageKey, format, {
+        resource_type: resourceType,
+        type: 'upload',
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+      }),
+    );
+
+    for (const url of new Set(candidateUrls)) {
+      const result = await fetchCloudinaryBytes(url);
+
+      if (result) {
+        return result;
+      }
+    }
+
+    throw new Error(`Unable to fetch Cloudinary media object: ${input.storageKey}`);
   }
 
   if (input.storageProvider === 'local') {
@@ -335,18 +450,28 @@ export async function readMediaObject(input: {
 export async function deleteMediaObject(input: {
   storageProvider: string;
   storageKey: string | null;
+  mimeType?: string | null;
 }) {
   if (!input.storageKey) {
     return;
   }
 
-  if (input.storageProvider === 'spaces') {
-    await getSpacesClient().send(
-      new DeleteObjectCommand({
-        Bucket: getSpacesBucket(),
-        Key: input.storageKey,
-      }),
-    );
+  if (input.storageProvider === 'cloudinary') {
+    const client = getCloudinaryClient();
+    const resourceType = getCloudinaryResourceType(input.mimeType, input.storageKey);
+    const result = await client.uploader.destroy(input.storageKey, {
+      resource_type: resourceType,
+      invalidate: true,
+    });
+
+    if (result?.result === 'not found' && !input.mimeType) {
+      const fallbackType: CloudinaryResourceType = resourceType === 'raw' ? 'image' : 'raw';
+      await client.uploader.destroy(input.storageKey, {
+        resource_type: fallbackType,
+        invalidate: true,
+      });
+    }
+
     return;
   }
 

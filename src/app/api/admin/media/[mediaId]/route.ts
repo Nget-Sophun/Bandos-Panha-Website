@@ -42,6 +42,7 @@ export async function POST(request: Request, { params }: MediaItemRouteProps) {
       await deleteMediaObject({
         storageProvider: deleted.media.storageProvider,
         storageKey: deleted.media.storageKey,
+        mimeType: deleted.media.mimeType,
       });
     } catch (error) {
       console.error('Failed to remove stored media object after deleting database record.', error);
@@ -140,6 +141,7 @@ export async function DELETE(request: Request, { params }: MediaItemRouteProps) 
   await deleteMediaObject({
     storageProvider: deleted.media.storageProvider,
     storageKey: deleted.media.storageKey,
+    mimeType: deleted.media.mimeType,
   });
   revalidateMediaPaths();
 

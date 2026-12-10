@@ -28,12 +28,14 @@ if [ -f "$ENV_FILE" ]; then
   set +a
 fi
 
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "DATABASE_URL is required. Set it in $ENV_FILE or export it before running." >&2
+TARGET_DATABASE_URL="${DIRECT_DATABASE_URL:-${DATABASE_URL:-}}"
+
+if [ -z "$TARGET_DATABASE_URL" ]; then
+  echo "DIRECT_DATABASE_URL or DATABASE_URL is required. Set it in $ENV_FILE or export it before running." >&2
   exit 1
 fi
 
-restore_args=(--no-owner --no-privileges --dbname="$DATABASE_URL")
+restore_args=(--no-owner --no-privileges --dbname="$TARGET_DATABASE_URL")
 
 if [ "$RESTORE_CLEAN" = "1" ]; then
   restore_args=(--clean --if-exists "${restore_args[@]}")

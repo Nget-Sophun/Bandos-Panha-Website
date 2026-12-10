@@ -271,6 +271,7 @@ export async function deleteMediaRecord(mediaId: string) {
     where: { id: mediaId },
     select: {
       id: true,
+      mimeType: true,
       storageProvider: true,
       storageKey: true,
       usages: { select: { id: true } },
